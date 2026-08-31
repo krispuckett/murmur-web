@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>murmur-web</title>
+    <style>
+      :root {
+        --ground: #0b0a10;
+        --line: #1c1a24;
+        --text: #e6e3ef;
+        --dim: #7d7890;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--ground);
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 12px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        padding: 32px;
+        max-width: 1080px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--dim);
+        margin: 0 0 24px;
+      }
+      .stage {
+        display: flex;
+        gap: 40px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        padding-bottom: 32px;
+        border-bottom: 1px solid var(--line);
+      }
+      .featured {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: center;
+      }
+      canvas {
+        display: block;
+        border-radius: 50%;
+      }
+      #featured {
+        width: 320px;
+        height: 320px;
+        cursor: grab;
+        touch-action: none;
+      }
+      #featured:active {
+        cursor: grabbing;
+      }
+      .caption {
+        color: var(--dim);
+        text-align: center;
+        max-width: 320px;
+      }
+      .controls {
+        flex: 1;
+        min-width: 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .row > label {
+        width: 84px;
+        color: var(--dim);
+        flex: none;
+      }
+      .value {
+        width: 44px;
+        text-align: right;
+        color: var(--dim);
+      }
+      select,
+      button {
+        font: inherit;
+        color: var(--text);
+        background: #14121b;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      button.on {
+        border-color: #6c63e8;
+        color: #fff;
+      }
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      input[type='range'] {
+        flex: 1;
+        accent-color: #6c63e8;
+      }
+      input[type='color'] {
+        width: 40px;
+        height: 26px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: none;
+        cursor: pointer;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 24px 16px;
+        padding-top: 32px;
+      }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .cell canvas {
+        width: 120px;
+        height: 120px;
+      }
+      .cell span {
+        color: var(--dim);
+      }
+      .cell.on span {
+        color: var(--text);
+      }
+      .hint {
+        color: var(--dim);
+        padding-top: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>murmur-web &mdash; glass presences</h1>
+
+    <div class="stage">
+      <div class="featured">
+        <canvas id="featured"></canvas>
+        <div class="caption" id="caption"></div>
+      </div>
+
+      <div class="controls">
+        <div class="row">
+          <label for="style">style</label>
+          <select id="style"></select>
+        </div>
+
+        <div class="row">
+          <label>state</label>
+          <div class="states" id="states"></div>
+        </div>
+
+        <div class="row">
+          <label for="level">level</label>
+          <input id="level" type="range" min="0" max="1" step="0.01" value="0" />
+          <span class="value" id="levelValue">0.00</span>
+        </div>
+        <div class="row">
+          <label for="activity">activity</label>
+          <input id="activity" type="range" min="0" max="1" step="0.01" value="0" />
+          <span class="value" id="activityValue">0.00</span>
+        </div>
+
+        <div class="row" id="knob0Row">
+          <label for="knob0" id="knob0Label">c0</label>
+          <input id="knob0" type="range" min="0" max="1" step="0.01" value="0.5" />
+          <span class="value" id="knob0Value">0.50</span>
+        </div>
+        <div class="row" id="knob1Row">
+          <label for="knob1" id="knob1Label">c1</label>
+          <input id="knob1" type="range" min="0" max="1" step="0.01" value="0.5" />
+          <span class="value" id="knob1Value">0.50</span>
+        </div>
+        <div class="row" id="knob2Row">
+          <label for="knob2" id="knob2Label">c2</label>
+          <input id="knob2" type="range" min="0" max="1" step="0.01" value="0.5" />
+          <span class="value" id="knob2Value">0.50</span>
+        </div>
+        <div class="row" id="knob3Row">
+          <label for="knob3" id="knob3Label">c3</label>
+          <input id="knob3" type="range" min="0" max="1" step="0.01" value="0.5" />
+          <span class="value" id="knob3Value">0.50</span>
+        </div>
+
+        <div class="row">
+          <label>colors</label>
+          <input id="ink" type="color" value="#0a0a0b" title="ink" />
+          <input id="tone" type="color" value="#6c63e8" title="tone" />
+          <input id="tone2" type="color" value="#e88c3c" title="tone2" />
+          <label style="width: auto">
+            <input id="duo" type="checkbox" /> duotone
+          </label>
+          <button id="amber" type="button">amber</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid" id="grid"></div>
+
+    <p class="hint">
+      Drag the large orb to tilt it: the interior parallaxes while the body
+      holds. The grid runs every ported species at 120 px on the same clock.
+    </p>
+
+    <script type="module" src="./demo.js"></script>
+  </body>
+</html>
