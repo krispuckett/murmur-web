@@ -44,6 +44,20 @@ const allOrbs = [...leadOrbs, ...gridOrbs];
 
 const caption = document.getElementById('caption');
 
+// The states row: six designed transitions, one tap each. The row and the
+// panel's state select stay in agreement through the same bridge the grid
+// tiles use for style.
+const statesRow = document.getElementById('states');
+const stateButtons = new Map();
+for (const state of STATES) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = state;
+  statesRow.append(button);
+  stateButtons.set(state, button);
+  button.addEventListener('click', () => api.setState(state, true));
+}
+
 // MARK: The bridge
 //
 // Everything the panel can do to the stage, and nothing about how the panel is
@@ -52,6 +66,7 @@ const caption = document.getElementById('caption');
 
 let onTiltChange = null;
 let onStyleFromGrid = null;
+let onStateFromStage = null;
 
 export const api = {
   styles,
@@ -75,8 +90,12 @@ export const api = {
     if (fromGrid && onStyleFromGrid) onStyleFromGrid(style);
   },
 
-  setState(state) {
+  setState(state, fromStage = false) {
     for (const orb of allOrbs) if (orb.state !== state) orb.state = state;
+    for (const [name, button] of stateButtons) button.classList.toggle('on', name === state);
+    // A tap on the stage row has to reach the panel's select, or the two
+    // disagree about what state is on stage.
+    if (fromStage && onStateFromStage) onStateFromStage(state);
   },
 
   setSignals(level, activity) {
@@ -121,6 +140,11 @@ export const api = {
   /// than leaving the two disagreeing about what is on stage.
   onStyleSelected(callback) {
     onStyleFromGrid = callback;
+  },
+
+  /// Same bridge for the states row.
+  onStateSelected(callback) {
+    onStateFromStage = callback;
   },
 };
 

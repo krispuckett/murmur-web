@@ -53,6 +53,11 @@
     dial.setValue('style', style);
   });
 
+  // And a tap on the stage's states row moves the state select.
+  api.onStateSelected((state) => {
+    dial.setValue('state', state);
+  });
+
   // The two the design panel is keyed on travel up through the shared object
   // rather than through the api, because they change what the panel below
   // should be SHOWING rather than what the orbs should be doing.
