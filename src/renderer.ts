@@ -50,6 +50,9 @@ export class Frame {
   activity = 0;
   tiltX = 0;
   tiltY = 0;
+  /// Interior tap counts, scaled by rendered size. See the note on u_taps.
+  taps = 5;
+  tapsHi = 20;
 }
 
 interface ProgramInfo {
@@ -76,7 +79,39 @@ interface ProgramInfo {
   activity: WebGLUniformLocation | null;
   tilt: WebGLUniformLocation | null;
   tone2: WebGLUniformLocation | null;
+  taps: WebGLUniformLocation | null;
+  tapsHi: WebGLUniformLocation | null;
+  /// What was last uploaded to this program, so a value that has not moved is
+  /// not sent again. Uniform state belongs to the program, so caching it here
+  /// is exactly right, and on a gallery it pays: every orb on the page shares
+  /// one ink, one tone and one tone2, and most of them share their dials too.
+  /// Seeded with NaN, which compares unequal to everything including itself,
+  /// so the first draw always uploads.
+  cache: Float32Array;
+  cachei: Int32Array;
 }
+
+// Slots in the float cache, in the Metal's argument order.
+const U_RES = 0;
+const U_SIZE = 2;
+const U_TIME = 4;
+const U_PIXEL = 5;
+const U_INK = 6;
+const U_TONE = 10;
+const U_HUE = 14;
+const U_FORM = 15;
+const U_SPEED = 16;
+const U_DEPTH = 17;
+const U_GLOW = 18;
+const U_C0 = 19;
+const U_EPOCH = 23;
+const U_STATE = 24;
+const U_TAU = 25;
+const U_LEVEL = 26;
+const U_ACT = 27;
+const U_TILT = 28;
+const U_TONE2 = 30;
+const U_FLOATS = 34;
 
 class SharedRenderer {
   readonly canvas: HTMLCanvasElement;
@@ -132,32 +167,88 @@ class SharedRenderer {
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
 
-    // The uniforms, in the Metal's argument order.
-    if (info.resolution) gl.uniform2f(info.resolution, width, height);
-    if (info.size) gl.uniform2f(info.size, f.sizeW, f.sizeH);
-    if (info.time) gl.uniform1f(info.time, f.time);
-    if (info.pixelScale) gl.uniform1f(info.pixelScale, f.pixelScale);
-    if (info.ink) gl.uniform4f(info.ink, f.ink.r, f.ink.g, f.ink.b, f.ink.a);
-    if (info.tone) gl.uniform4f(info.tone, f.tone.r, f.tone.g, f.tone.b, f.tone.a);
-    if (info.hueShift) gl.uniform1f(info.hueShift, f.hueShift);
-    if (info.formScale) gl.uniform1f(info.formScale, f.formScale);
-    if (info.speed) gl.uniform1f(info.speed, f.speed);
-    if (info.depth) gl.uniform1f(info.depth, f.depth);
-    if (info.glow) gl.uniform1f(info.glow, f.glow);
-    if (info.c0) gl.uniform1f(info.c0, f.c0);
-    if (info.c1) gl.uniform1f(info.c1, f.c1);
-    if (info.c2) gl.uniform1f(info.c2, f.c2);
-    if (info.c3) gl.uniform1f(info.c3, f.c3);
-    if (info.epoch) gl.uniform1f(info.epoch, f.epoch);
-    if (info.stateIndex) gl.uniform1f(info.stateIndex, f.stateIndex);
-    if (info.stateTau) gl.uniform1f(info.stateTau, f.stateTau);
-    if (info.level) gl.uniform1f(info.level, f.level);
-    if (info.activity) gl.uniform1f(info.activity, f.activity);
-    if (info.tilt) gl.uniform2f(info.tilt, f.tiltX, f.tiltY);
-    if (info.tone2) gl.uniform4f(info.tone2, f.tone2.r, f.tone2.g, f.tone2.b, f.tone2.a);
+    // The uniforms, in the Metal's argument order. Each one is compared against
+    // what this program was last given and skipped when it has not moved.
+    const c = info.cache;
+    this.f2(info.resolution, c, U_RES, width, height);
+    this.f2(info.size, c, U_SIZE, f.sizeW, f.sizeH);
+    this.f1(info.time, c, U_TIME, f.time);
+    this.f1(info.pixelScale, c, U_PIXEL, f.pixelScale);
+    this.f4(info.ink, c, U_INK, f.ink.r, f.ink.g, f.ink.b, f.ink.a);
+    this.f4(info.tone, c, U_TONE, f.tone.r, f.tone.g, f.tone.b, f.tone.a);
+    this.f1(info.hueShift, c, U_HUE, f.hueShift);
+    this.f1(info.formScale, c, U_FORM, f.formScale);
+    this.f1(info.speed, c, U_SPEED, f.speed);
+    this.f1(info.depth, c, U_DEPTH, f.depth);
+    this.f1(info.glow, c, U_GLOW, f.glow);
+    this.f1(info.c0, c, U_C0, f.c0);
+    this.f1(info.c1, c, U_C0 + 1, f.c1);
+    this.f1(info.c2, c, U_C0 + 2, f.c2);
+    this.f1(info.c3, c, U_C0 + 3, f.c3);
+    this.f1(info.epoch, c, U_EPOCH, f.epoch);
+    this.f1(info.stateIndex, c, U_STATE, f.stateIndex);
+    this.f1(info.stateTau, c, U_TAU, f.stateTau);
+    this.f1(info.level, c, U_LEVEL, f.level);
+    this.f1(info.activity, c, U_ACT, f.activity);
+    this.f2(info.tilt, c, U_TILT, f.tiltX, f.tiltY);
+    this.f4(info.tone2, c, U_TONE2, f.tone2.r, f.tone2.g, f.tone2.b, f.tone2.a);
+    this.i1(info.taps, info.cachei, 0, f.taps);
+    this.i1(info.tapsHi, info.cachei, 1, f.tapsHi);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     return this.canvas;
+  }
+
+  private f1(
+    loc: WebGLUniformLocation | null,
+    c: Float32Array,
+    i: number,
+    v: number,
+  ): void {
+    if (!loc || c[i] === v) return;
+    c[i] = v;
+    this.gl!.uniform1f(loc, v);
+  }
+
+  private f2(
+    loc: WebGLUniformLocation | null,
+    c: Float32Array,
+    i: number,
+    x: number,
+    y: number,
+  ): void {
+    if (!loc || (c[i] === x && c[i + 1] === y)) return;
+    c[i] = x;
+    c[i + 1] = y;
+    this.gl!.uniform2f(loc, x, y);
+  }
+
+  private f4(
+    loc: WebGLUniformLocation | null,
+    c: Float32Array,
+    i: number,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+  ): void {
+    if (!loc || (c[i] === x && c[i + 1] === y && c[i + 2] === z && c[i + 3] === w)) return;
+    c[i] = x;
+    c[i + 1] = y;
+    c[i + 2] = z;
+    c[i + 3] = w;
+    this.gl!.uniform4f(loc, x, y, z, w);
+  }
+
+  private i1(
+    loc: WebGLUniformLocation | null,
+    c: Int32Array,
+    i: number,
+    v: number,
+  ): void {
+    if (!loc || c[i] === v) return;
+    c[i] = v;
+    this.gl!.uniform1i(loc, v);
   }
 
   private program(style: Style): ProgramInfo | null {
@@ -220,6 +311,10 @@ class SharedRenderer {
       activity: u('u_activity'),
       tilt: u('u_tilt'),
       tone2: u('u_tone2'),
+      taps: u('u_taps'),
+      tapsHi: u('u_tapsHi'),
+      cache: new Float32Array(U_FLOATS).fill(NaN),
+      cachei: new Int32Array(2).fill(-1),
     };
     this.programs.set(style, info);
     return info;

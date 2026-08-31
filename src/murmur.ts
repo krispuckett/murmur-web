@@ -46,8 +46,10 @@ import {
 } from './signals';
 import { Frame, sharedRenderer } from './renderer';
 import { hasShader } from './shaders';
+import type { Ticker } from './clock';
+import { join, leave, seconds } from './clock';
 
-export class Murmur {
+export class Murmur implements Ticker {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D | null;
 
@@ -82,17 +84,20 @@ export class Murmur {
   };
   private readonly frame = new Frame();
 
-  private fps: number;
-  private maxPixelRatio: number;
+  private _fps: number;
+  private _maxPixelRatio: number;
+  private _resolution: number;
   private animated: boolean;
   private stillTime: number;
+
+  /// The shared clock's bookkeeping. See clock.ts.
+  clockFps = 30;
+  clockDue = 0;
 
   private running = false;
   private destroyed = false;
   private visible = true;
   private onScreen = true;
-  private timeoutId: ReturnType<typeof setTimeout> | null = null;
-  private rafId = 0;
   private observer: IntersectionObserver | null = null;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -138,8 +143,10 @@ export class Murmur {
     this.tiltX = options.tilt?.x ?? 0;
     this.tiltY = options.tilt?.y ?? 0;
 
-    this.fps = options.fps ?? 30;
-    this.maxPixelRatio = options.maxPixelRatio ?? 2;
+    this._fps = options.fps ?? 30;
+    this.clockFps = this._fps;
+    this._maxPixelRatio = options.maxPixelRatio ?? 1.5;
+    this._resolution = options.resolution ?? 0.7;
     this.animated = options.animated ?? true;
     this.stillTime = options.stillTime ?? 4;
 
@@ -324,19 +331,21 @@ export class Murmur {
     this.animated = true;
     this.running = true;
     this.envelope.resync(now());
-    this.schedule();
+    join(this);
   }
 
   stop(): void {
+    if (!this.running) return;
     this.running = false;
-    if (this.timeoutId !== null) {
-      clearTimeout(this.timeoutId);
-      this.timeoutId = null;
-    }
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
+    leave(this);
+  }
+
+  /// One frame on the shared clock. See clock.ts for why the instant is handed
+  /// in rather than read here.
+  tick(at: number): void {
+    if (!this.running) return;
+    this.measure();
+    this.renderAnimated(at);
   }
 
   destroy(): void {
@@ -468,29 +477,52 @@ export class Murmur {
     if (!this.running && !this.destroyed) this.render();
   }
 
-  private schedule(): void {
-    if (!this.running) return;
-    this.timeoutId = setTimeout(this.onTimeout, 1000 / Math.max(this.fps, 1));
+  // MARK: Size, resolution and visibility
+
+  get fps(): number {
+    return this._fps;
   }
 
-  private onTimeout = () => {
-    this.timeoutId = null;
-    if (!this.running) return;
-    this.rafId = requestAnimationFrame(this.onFrame);
-  };
+  set fps(value: number) {
+    this._fps = Number.isFinite(value) && value > 0 ? value : 30;
+    this.clockFps = this._fps;
+  }
 
-  private onFrame = () => {
-    this.rafId = 0;
-    if (!this.running) return;
-    this.measure();
-    this.renderAnimated(now());
-    this.schedule();
-  };
+  /// HOW MUCH SMALLER THE ORB IS DRAWN THAN IT IS SHOWN, and it is the cheapest
+  /// dial in the library. The glass is soft everywhere except the rim and the
+  /// specular, and both of those are already anti-aliased against the rendered
+  /// grid rather than the CSS one, so drawing at seven tenths and letting the
+  /// browser scale up costs about half the fragments for a difference you have
+  /// to go looking for. 1 renders at full device resolution.
+  get resolution(): number {
+    return this._resolution;
+  }
 
-  // MARK: Size and visibility
+  set resolution(value: number) {
+    const next = Number.isFinite(value) ? Math.min(Math.max(value, 0.25), 2) : 0.7;
+    if (next === this._resolution) return;
+    this._resolution = next;
+    this.dirtySize = true;
+    this.renderIfStill();
+  }
+
+  /// The ceiling on devicePixelRatio. 1.5 rather than 2: past that a body this
+  /// small buys nothing the eye can see and costs another 78 per cent of the
+  /// fragments.
+  get pixelRatioCap(): number {
+    return this._maxPixelRatio;
+  }
+
+  set pixelRatioCap(value: number) {
+    const next = Number.isFinite(value) ? Math.min(Math.max(value, 0.5), 3) : 1.5;
+    if (next === this._maxPixelRatio) return;
+    this._maxPixelRatio = next;
+    this.dirtySize = true;
+    this.renderIfStill();
+  }
 
   private measure(): void {
-    const dpr = currentPixelRatio(this.maxPixelRatio);
+    const dpr = currentPixelRatio(this._maxPixelRatio) * this._resolution;
     if (!this.dirtySize && dpr === this.lastDpr) return;
     this.dirtySize = false;
     this.lastDpr = dpr;
@@ -517,7 +549,24 @@ export class Murmur {
     f.height = pxH;
     f.sizeW = width;
     f.sizeH = height;
+    // The scale the shader is told is the RENDERED one, not the display's: the
+    // dither, the silhouette's anti-aliasing and the mh_aa gate are all about
+    // the grid the fragments actually land on.
     f.pixelScale = dpr;
+
+    // THE TAP SCHEDULE. The interior march is the whole fragment cost of this
+    // family, and how much of it is worth paying is a question about pixels
+    // rather than points. Five is the designed count and what a 120 pt mount
+    // still gets. Below that the spacing between sample planes stops being
+    // something the eye can resolve, so the taps come off. Under 24 rendered
+    // pixels the march goes entirely: what is left is the rim, the specular and
+    // whatever the species solves in closed form, which at that size is the
+    // whole picture anyway.
+    const short = Math.min(pxW, pxH);
+    f.taps = short >= 96 ? 5 : short >= 48 ? 4 : short >= 24 ? 3 : 1;
+    // Helix is the exception: its two strands ARE the march, so its count comes
+    // down with the rest but never to nothing.
+    f.tapsHi = short >= 96 ? 20 : short >= 48 ? 16 : short >= 24 ? 12 : 9;
   }
 
   private observe(): void {
@@ -564,11 +613,9 @@ export class Murmur {
 }
 
 function now(): number {
-  return performance.now() / 1000;
+  return seconds();
 }
 
-/// The house cap is 2. Past that a presence this small buys nothing the eye can
-/// see and costs four times the fragments.
 function currentPixelRatio(max: number): number {
   const dpr =
     typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;

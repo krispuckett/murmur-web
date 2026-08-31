@@ -5,23 +5,45 @@ import type { Style } from '../types';
 import { ARGS, KIT, VERTEX } from './kit';
 import { AURA } from './aura';
 import { DROPLET } from './droplet';
+import { NEBULA } from './nebula';
+import { PRISM } from './prism';
 import { LIMN } from './limn';
-import { COMET } from './comet';
+import { DUET } from './duet';
+import { FATHOM } from './fathom';
+import { ARC } from './arc';
 import { OPAL } from './opal';
+import { COMET } from './comet';
+import { STILL } from './still';
 import { FLUX } from './flux';
+import { TEMPEST } from './tempest';
+import { HELIX } from './helix';
+import { GEODE } from './geode';
+import { SOL } from './sol';
+import { ABYSS } from './abyss';
+import { CHORUS } from './chorus';
 
 export { VERTEX };
 
-/// The species bodies that exist so far. The roster carries all eighteen; this
-/// map carries the ones with a body, and everything downstream asks it rather
-/// than the roster before it tries to draw.
-const BODIES: Partial<Record<Style, string>> = {
+/// All eighteen heroes, in roster order.
+const BODIES: Record<Style, string> = {
   aura: AURA,
   droplet: DROPLET,
+  nebula: NEBULA,
+  prism: PRISM,
   limn: LIMN,
-  comet: COMET,
+  duet: DUET,
+  fathom: FATHOM,
+  arc: ARC,
   opal: OPAL,
+  comet: COMET,
+  still: STILL,
   flux: FLUX,
+  tempest: TEMPEST,
+  helix: HELIX,
+  geode: GEODE,
+  sol: SOL,
+  abyss: ABYSS,
+  chorus: CHORUS,
 };
 
 export function hasShader(style: Style): boolean {

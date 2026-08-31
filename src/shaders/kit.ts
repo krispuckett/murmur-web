@@ -64,6 +64,16 @@ uniform float u_activity;     // live typing/stream cadence, 0..1
 uniform vec2  u_tilt;         // device attitude, roughly -1..1 each axis
 uniform vec4  u_tone2;        // the duotone anchor; equal to tone means classic
 
+// PORT: the interior tap count is a uniform rather than a constant, so it can
+// come down with the rendered size. The Metal renders one mount at a time on a
+// device with fragment budget to spare; a web page runs eighteen of these at
+// once, and the march is the whole cost. Five is the designed number and what a
+// large mount still gets; below that the taps come off in the order the picture
+// can afford. Zero is a legal value: the loops simply do not run, and what is
+// left is the rim, the specular and whatever the species solves in closed form.
+uniform int u_taps;           // the family's five, scaled by rendered size
+uniform int u_tapsHi;         // helix's twenty, likewise: its strands ARE the march
+
 out vec4 fragColor;
 
 // PORT: the one line that replaces colorEffect's supplied position.
@@ -952,7 +962,12 @@ vec4 mh_present(float body, float spec, float contact, float hue,
 /// twenty per cent more for a difference nobody found in a side-by-side. The
 /// taps are placed at the segment midpoints, which is a midpoint Riemann rule
 /// and is second-order accurate.
-#define MH_TAPS 5
+///
+/// PORT: five is now the CEILING rather than the count. The banding argument is
+/// about a bright core crossing two sample planes on a body a couple of hundred
+/// pixels across; on a forty-pixel one there is no plane spacing the eye can
+/// resolve, so the taps come off with the size. See the uniform's note above.
+#define MH_TAPS u_taps
 `;
 
 /// The argument list every species opens with. In the Metal these are the

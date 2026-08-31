@@ -70,59 +70,43 @@
         text-align: center;
         max-width: 320px;
       }
-      .controls {
-        flex: 1;
-        min-width: 300px;
+      /* Scale truth: the three mounts the species were designed against, all
+         live at once, so a small-mount adaptation can never hide. */
+      .sizes {
+        display: flex;
+        align-items: flex-end;
+        gap: 20px;
+        padding-top: 4px;
+      }
+      .size {
         display: flex;
         flex-direction: column;
-        gap: 16px;
-      }
-      .row {
-        display: flex;
         align-items: center;
-        gap: 12px;
+        gap: 8px;
       }
-      .row > label {
-        width: 84px;
-        color: var(--dim);
-        flex: none;
-      }
-      .value {
-        width: 44px;
-        text-align: right;
+      .size span {
         color: var(--dim);
       }
-      select,
-      button {
-        font: inherit;
-        color: var(--text);
-        background: #14121b;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        padding: 6px 10px;
-        cursor: pointer;
+      #size120 {
+        width: 120px;
+        height: 120px;
       }
-      button.on {
-        border-color: #6c63e8;
-        color: #fff;
+      #size46 {
+        width: 46px;
+        height: 46px;
       }
-      .states {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+      #size18 {
+        width: 18px;
+        height: 18px;
       }
-      input[type='range'] {
+      /* DialKit, inline. It fills its container and scrolls internally, so the
+         container is the one that gets a size. */
+      #panel {
         flex: 1;
-        accent-color: #6c63e8;
-      }
-      input[type='color'] {
-        width: 40px;
-        height: 26px;
-        padding: 0;
-        border: 1px solid var(--line);
-        border-radius: 6px;
-        background: none;
-        cursor: pointer;
+        min-width: 300px;
+        max-width: 380px;
+        height: 560px;
+        overflow: hidden;
       }
       .grid {
         display: grid;
@@ -159,70 +143,26 @@
     <div class="stage">
       <div class="featured">
         <canvas id="featured"></canvas>
+        <div class="sizes">
+          <div class="size"><canvas id="size120"></canvas><span>120</span></div>
+          <div class="size"><canvas id="size46"></canvas><span>46</span></div>
+          <div class="size"><canvas id="size18"></canvas><span>18</span></div>
+        </div>
         <div class="caption" id="caption"></div>
       </div>
 
-      <div class="controls">
-        <div class="row">
-          <label for="style">style</label>
-          <select id="style"></select>
-        </div>
-
-        <div class="row">
-          <label>state</label>
-          <div class="states" id="states"></div>
-        </div>
-
-        <div class="row">
-          <label for="level">level</label>
-          <input id="level" type="range" min="0" max="1" step="0.01" value="0" />
-          <span class="value" id="levelValue">0.00</span>
-        </div>
-        <div class="row">
-          <label for="activity">activity</label>
-          <input id="activity" type="range" min="0" max="1" step="0.01" value="0" />
-          <span class="value" id="activityValue">0.00</span>
-        </div>
-
-        <div class="row" id="knob0Row">
-          <label for="knob0" id="knob0Label">c0</label>
-          <input id="knob0" type="range" min="0" max="1" step="0.01" value="0.5" />
-          <span class="value" id="knob0Value">0.50</span>
-        </div>
-        <div class="row" id="knob1Row">
-          <label for="knob1" id="knob1Label">c1</label>
-          <input id="knob1" type="range" min="0" max="1" step="0.01" value="0.5" />
-          <span class="value" id="knob1Value">0.50</span>
-        </div>
-        <div class="row" id="knob2Row">
-          <label for="knob2" id="knob2Label">c2</label>
-          <input id="knob2" type="range" min="0" max="1" step="0.01" value="0.5" />
-          <span class="value" id="knob2Value">0.50</span>
-        </div>
-        <div class="row" id="knob3Row">
-          <label for="knob3" id="knob3Label">c3</label>
-          <input id="knob3" type="range" min="0" max="1" step="0.01" value="0.5" />
-          <span class="value" id="knob3Value">0.50</span>
-        </div>
-
-        <div class="row">
-          <label>colors</label>
-          <input id="ink" type="color" value="#0a0a0b" title="ink" />
-          <input id="tone" type="color" value="#6c63e8" title="tone" />
-          <input id="tone2" type="color" value="#e88c3c" title="tone2" />
-          <label style="width: auto">
-            <input id="duo" type="checkbox" /> duotone
-          </label>
-          <button id="amber" type="button">amber</button>
-        </div>
-      </div>
+      <div id="panel"></div>
     </div>
 
     <div class="grid" id="grid"></div>
 
     <p class="hint">
       Drag the large orb to tilt it: the interior parallaxes while the body
-      holds. The grid runs every ported species at 120 px on the same clock.
+      holds, and the tilt controls follow. The row under it is the same species
+      at 120, 46 and 18 px, so the small-mount adaptations are always visible.
+      The grid runs all eighteen at 120 px on one shared WebGL context and one
+      shared clock; click a tile to bring it on stage. Under Render, drag
+      resolution to 1 and back to 0.7 to see what the performance pass costs.
     </p>
 
     <script type="module" src="./demo.js"></script>

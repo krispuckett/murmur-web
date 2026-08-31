@@ -1,7 +1,12 @@
-// The demo stage. Plain module JS against the library source, so `vite dev`
-// serves it straight from src with no build step.
+// The demo stage. The orbs are plain vanilla-runtime Murmur instances against
+// the library source, so `vite dev` serves them straight from src with no build
+// step. The only framework on the page is the DialKit panel, which is one
+// Svelte island mounted at the end of this file: it talks to the orbs through
+// the `api` object below and knows nothing else about them.
 
-import { Murmur, STATES, KNOBS, SPECIES, availableStyles, hexString } from '../src/index.ts';
+import { mount } from 'svelte';
+import { Murmur, STATES, KNOBS, SPECIES, availableStyles } from '../src/index.ts';
+import Panel from './Panel.svelte';
 
 const styles = availableStyles();
 
@@ -10,7 +15,14 @@ const featured = new Murmur(document.getElementById('featured'), {
   state: 'thinking',
 });
 
-// The grid: one presence per ported species, all on the 30 fps house clock.
+// The three mounts every species was designed against: an 18 pt inline field, a
+// 46 pt chip, a 120 pt voice stage. They follow the featured orb, so a small
+// mount's adaptations are always visible next to the large one.
+const sizeOrbs = ['size120', 'size46', 'size18'].map(
+  (id) => new Murmur(document.getElementById(id), { style: styles[0], state: 'thinking' }),
+);
+
+// The grid: one presence per species, all on the shared 30 fps clock.
 const grid = document.getElementById('grid');
 const cells = new Map();
 for (const style of styles) {
@@ -23,125 +35,94 @@ for (const style of styles) {
   grid.append(cell);
   const orb = new Murmur(canvas, { style, state: 'thinking' });
   cells.set(style, { cell, orb });
-  cell.addEventListener('click', () => selectStyle(style));
+  cell.addEventListener('click', () => api.setStyle(style, true));
 }
 
-// MARK: Controls
-
-const styleSelect = document.getElementById('style');
-for (const style of styles) {
-  const option = document.createElement('option');
-  option.value = style;
-  option.textContent = style;
-  styleSelect.append(option);
-}
-styleSelect.value = featured.style;
-styleSelect.addEventListener('change', () => selectStyle(styleSelect.value));
-
-const stateRow = document.getElementById('states');
-const stateButtons = new Map();
-for (const state of STATES) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.textContent = state;
-  button.addEventListener('click', () => setState(state));
-  stateRow.append(button);
-  stateButtons.set(state, button);
-}
+const gridOrbs = [...cells.values()].map((c) => c.orb);
+const leadOrbs = [featured, ...sizeOrbs];
+const allOrbs = [...leadOrbs, ...gridOrbs];
 
 const caption = document.getElementById('caption');
-const knobs = [0, 1, 2, 3].map((i) => ({
-  input: document.getElementById(`knob${i}`),
-  label: document.getElementById(`knob${i}Label`),
-  value: document.getElementById(`knob${i}Value`),
-}));
 
-function selectStyle(style) {
-  featured.style = style;
-  styleSelect.value = style;
-  for (const [name, entry] of cells) entry.cell.classList.toggle('on', name === style);
-  syncStyle();
-}
+// MARK: The bridge
+//
+// Everything the panel can do to the stage, and nothing about how the panel is
+// built. Keeping this a plain object is what lets the orbs stay on the vanilla
+// runtime while the controls are a framework island.
 
-function setState(state) {
-  featured.state = state;
-  for (const { orb } of cells.values()) orb.state = state;
-  for (const [name, button] of stateButtons) button.classList.toggle('on', name === state);
-  syncKnobs();
-}
+let onTiltChange = null;
+let onStyleFromGrid = null;
 
-function syncStyle() {
-  const style = featured.style;
-  caption.textContent = SPECIES[style];
-  const labels = KNOBS[style];
-  knobs.forEach((knob, i) => {
-    knob.label.textContent = labels[i].label;
-  });
-  syncKnobs();
-}
+export const api = {
+  styles,
+  states: [...STATES],
 
-/// The knobs edit the CURRENT state's design, which is how the lab works: six
-/// independent designs that happen to share a style and a palette.
-function syncKnobs() {
-  const params = featured.params(featured.state);
-  knobs.forEach((knob, i) => {
-    knob.input.value = String(params.character[i]);
-    knob.value.textContent = params.character[i].toFixed(2);
-  });
-}
+  species: (style) => SPECIES[style],
+  knobLabels: (style) => KNOBS[style].map((k, i) => ({ label: k.label, index: i })),
 
-knobs.forEach((knob, i) => {
-  knob.input.addEventListener('input', () => {
-    const value = Number(knob.input.value);
-    const character = [];
-    character[i] = value;
-    featured.set(featured.state, { character });
-    knob.value.textContent = value.toFixed(2);
-  });
-});
+  /// The current design for a state, read off the featured orb.
+  params: (state) => featured.params(state),
+  knobValues: (state) => featured.params(state).character,
 
-const levelInput = document.getElementById('level');
-const activityInput = document.getElementById('activity');
-const levelValue = document.getElementById('levelValue');
-const activityValue = document.getElementById('activityValue');
+  setStyle(style, fromGrid = false) {
+    if (featured.style !== style) {
+      for (const orb of leadOrbs) orb.style = style;
+    }
+    caption.textContent = SPECIES[style];
+    for (const [name, entry] of cells) entry.cell.classList.toggle('on', name === style);
+    // A click on a grid tile has to reach the panel's select, or the two
+    // disagree about what is on stage.
+    if (fromGrid && onStyleFromGrid) onStyleFromGrid(style);
+  },
 
-function pushSignals() {
-  const level = Number(levelInput.value);
-  const activity = Number(activityInput.value);
-  levelValue.textContent = level.toFixed(2);
-  activityValue.textContent = activity.toFixed(2);
-  featured.signals(level, activity);
-  for (const { orb } of cells.values()) orb.signals(level, activity);
-}
-levelInput.addEventListener('input', pushSignals);
-activityInput.addEventListener('input', pushSignals);
+  setState(state) {
+    for (const orb of allOrbs) if (orb.state !== state) orb.state = state;
+  },
 
-const inkInput = document.getElementById('ink');
-const toneInput = document.getElementById('tone');
-const tone2Input = document.getElementById('tone2');
-const duoToggle = document.getElementById('duo');
+  setSignals(level, activity) {
+    for (const orb of allOrbs) orb.signals(level, activity);
+  },
 
-function pushColors() {
-  const ink = inkInput.value;
-  const tone = toneInput.value;
-  const tone2 = duoToggle.checked ? tone2Input.value : null;
-  for (const orb of [featured, ...[...cells.values()].map((c) => c.orb)]) {
-    orb.ink = ink;
-    orb.tone = tone;
-    orb.tone2 = tone2;
-  }
-}
-inkInput.addEventListener('input', pushColors);
-toneInput.addEventListener('input', pushColors);
-tone2Input.addEventListener('input', pushColors);
-duoToggle.addEventListener('change', pushColors);
+  setDials(state, dials) {
+    for (const orb of leadOrbs) orb.set(state, dials);
+  },
 
-// The founding anchor, one click away: a good deal of the archive was tuned
-// against it and it is still the right anchor for a warm app.
-document.getElementById('amber').addEventListener('click', () => {
-  toneInput.value = hexString({ r: 0.878, g: 0.545, b: 0.235, a: 1 });
-  pushColors();
-});
+  setColors(ink, tone, tone2) {
+    for (const orb of allOrbs) {
+      orb.ink = ink;
+      orb.tone = tone;
+      orb.tone2 = tone2;
+    }
+  },
+
+  setFps(fps) {
+    for (const orb of allOrbs) orb.fps = fps;
+  },
+
+  setResolution(resolution) {
+    for (const orb of allOrbs) orb.resolution = resolution;
+  },
+
+  setDprCap(cap) {
+    for (const orb of allOrbs) orb.pixelRatioCap = cap;
+  },
+
+  setTilt(x, y) {
+    for (const orb of leadOrbs) orb.tilt(x, y);
+  },
+
+  /// The panel registers here so the pointer drag below can write back into the
+  /// tilt controls rather than letting them fall out of sync.
+  onTilt(callback) {
+    onTiltChange = callback;
+  },
+
+  /// And here, so a click on a grid tile moves the panel's style select rather
+  /// than leaving the two disagreeing about what is on stage.
+  onStyleSelected(callback) {
+    onStyleFromGrid = callback;
+  },
+};
 
 // MARK: Tilt
 //
@@ -155,13 +136,18 @@ let tiltX = 0;
 let tiltY = 0;
 let decayId = 0;
 
+function pushTilt() {
+  api.setTilt(tiltX, tiltY);
+  if (onTiltChange) onTiltChange(tiltX, tiltY);
+}
+
 function tiltFrom(event) {
   const rect = canvas.getBoundingClientRect();
   const x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
   const y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
   tiltX = Math.max(-1, Math.min(1, x));
   tiltY = Math.max(-1, Math.min(1, y));
-  featured.tilt(tiltX, tiltY);
+  pushTilt();
 }
 
 canvas.addEventListener('pointerdown', (event) => {
@@ -178,13 +164,18 @@ canvas.addEventListener('pointerup', () => {
   const decay = () => {
     tiltX *= 0.88;
     tiltY *= 0.88;
-    featured.tilt(tiltX, tiltY);
-    if (Math.abs(tiltX) + Math.abs(tiltY) > 0.002) decayId = requestAnimationFrame(decay);
-    else featured.tilt(0, 0);
+    pushTilt();
+    if (Math.abs(tiltX) + Math.abs(tiltY) > 0.002) {
+      decayId = requestAnimationFrame(decay);
+    } else {
+      tiltX = 0;
+      tiltY = 0;
+      pushTilt();
+    }
   };
   decayId = requestAnimationFrame(decay);
 });
 
-selectStyle(styles[0]);
-setState('thinking');
-pushSignals();
+api.setStyle(styles[0]);
+
+mount(Panel, { target: document.getElementById('panel'), props: { api } });

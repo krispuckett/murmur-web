@@ -99,11 +99,17 @@ export interface MurmurOptions {
   activity?: number;
   /// Interior parallax, -1...1 per axis.
   tilt?: { x: number; y: number };
-  /// The house periodic cadence.
+  /// The house periodic cadence. Every presence on a page shares one clock;
+  /// this is the cadence this one asks that clock for.
   fps?: number;
-  /// Cap on devicePixelRatio. 2 is the house cap; the field is here for a
-  /// host that wants to trade sharpness for battery.
+  /// Cap on devicePixelRatio, 1.5 by default. Past that a body this small buys
+  /// nothing the eye can see and costs another 78 per cent of the fragments.
   maxPixelRatio?: number;
+  /// How much smaller the orb is drawn than it is shown, 0.7 by default. The
+  /// glass is soft, so rendering at seven tenths and letting the browser scale
+  /// up costs about half the fragments for a difference you have to go looking
+  /// for. 1 renders at full device resolution.
+  resolution?: number;
   /// false renders one deterministic frame at `stillTime` and stops.
   animated?: boolean;
   stillTime?: number;
