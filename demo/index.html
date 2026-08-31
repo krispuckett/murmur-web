@@ -212,19 +212,12 @@
         padding-left: 32px;
         padding-right: 32px;
       }
-      .truth {
-        padding-top: 72px;
-        padding-bottom: 64px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 28px;
-        border-bottom: 1px solid var(--line);
-      }
-      .sizes {
+      /* The mounts, inside the story: evidence, not a section. */
+      .mounts {
         display: flex;
         align-items: flex-end;
-        gap: 32px;
+        gap: 40px;
+        padding: 20px 0 0;
       }
       .size {
         display: flex;
@@ -246,12 +239,6 @@
       #size18 {
         width: 18px;
         height: 18px;
-      }
-      .truth p {
-        color: var(--dim);
-        max-width: 58ch;
-        text-align: center;
-        margin: 0;
       }
 
       .use {
@@ -282,6 +269,7 @@
       }
       .use pre {
         margin: 0;
+        max-width: 760px;
         padding: 24px 28px;
         background: var(--surface);
         border: 1px solid var(--line);
@@ -374,25 +362,22 @@
       <div class="rail" id="rail"></div>
     </div>
 
-    <section class="truth">
-      <div class="sizes">
+    <section class="use">
+      <h1>Glass presences <span>for the web.</span></h1>
+      <p>
+        The Murmur orbs, ported from Metal to WebGPU with the arithmetic copied
+        straight across. Eighteen species of volumetric glass, six designed
+        states, and live signals that move the material. Drag the big orb and
+        the interior leans while the body holds.
+      </p>
+      <div class="mounts">
         <div class="size"><canvas id="size120"></canvas><span>120</span></div>
         <div class="size"><canvas id="size46"></canvas><span>46</span></div>
         <div class="size"><canvas id="size18"></canvas><span>18</span></div>
       </div>
       <p>
         The three mounts every species answers to: an 18 pt inline field, a
-        46 pt chip, a 120 pt voice stage. Drag the big orb and the interior
-        leans while the body holds; the dials float top right.
-      </p>
-    </section>
-
-    <section class="use">
-      <h1>Glass presences <span>for the web.</span></h1>
-      <p>
-        The Murmur orbs, ported from Metal to WebGPU with the arithmetic copied
-        straight across. Eighteen species of volumetric glass, six designed
-        states, and live signals that move the material.
+        46 pt chip, a 120 pt voice stage.
       </p>
       <pre><code><span class="c">// npm install vgpu, copy src/ in, and point a canvas at it.</span>
 <span class="s">import</span> { Murmur } <span class="s">from</span> <span class="s">'murmur-web'</span>;
