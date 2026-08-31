@@ -3,7 +3,7 @@
   // character knobs, under their real names. Mounted fresh whenever the style
   // or the state changes, which is what lets the knob labels follow the
   // species and the values follow the state.
-  import { createDialKit } from 'dialkit/svelte';
+  import { createDialKitController } from 'dialkit/svelte';
 
   let { api, style, state } = $props();
 
@@ -26,17 +26,43 @@
   for (const knob of knobs) {
     config[knob.label] = [p.character[knob.index], 0, 1, 0.01];
   }
+  config.randomize = { type: 'action', label: 'Randomize' };
 
-  const d = createDialKit(`Design · ${state}`, config);
+  // A random design worth looking at. The character knobs get their whole
+  // range, because that is where a species keeps its personality; the shared
+  // dials stay inside the band where the material still reads as glass. Full
+  // range on speed or formScale is a lava lamp, and nobody keeps a lava lamp.
+  const span = (lo, hi) => Math.round((lo + Math.random() * (hi - lo)) * 100) / 100;
+  const randomDesign = () => {
+    const design = {
+      speed: span(0.5, 1.7),
+      formScale: span(0.8, 1.35),
+      depth: span(0.6, 1.7),
+      glow: span(0.6, 1.5),
+      hueShift: span(-0.6, 0.6),
+    };
+    for (const knob of knobs) design[knob.label] = span(0, 1);
+    return design;
+  };
+
+  const d = createDialKitController(`Design · ${state}`, config, {
+    onAction: (action) => {
+      if (action !== 'randomize') return;
+      // setValues moves the sliders themselves; the effect below carries the
+      // new design to the orbs the same way a hand-dragged dial would.
+      d.setValues(randomDesign());
+    },
+  });
+  const v = d.values;
 
   $effect(() => {
     api.setDials(state, {
-      speed: d.speed,
-      formScale: d.formScale,
-      depth: d.depth,
-      glow: d.glow,
-      hueShift: d.hueShift,
-      character: knobs.map((knob) => d[knob.label]),
+      speed: v.speed,
+      formScale: v.formScale,
+      depth: v.depth,
+      glow: v.glow,
+      hueShift: v.hueShift,
+      character: knobs.map((knob) => v[knob.label]),
     });
   });
 </script>

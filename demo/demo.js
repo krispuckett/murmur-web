@@ -241,3 +241,6 @@ if (backendLabel) {
 }
 
 mount(Panel, { target: document.getElementById('panel'), props: { api } });
+
+// The stage bridge, reachable from the console for anyone poking at the page.
+window.murmur = api;
