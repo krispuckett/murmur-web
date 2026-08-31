@@ -25,4 +25,8 @@
   <Dials {api} style={selection.style} state={selection.state} />
 {/key}
 
-<DialRoot mode="inline" theme="dark" />
+<!--
+  productionEnabled, because DialKit hides itself in production builds and this
+  demo IS the build: the panel is the point of the page, not a dev affordance.
+-->
+<DialRoot mode="inline" theme="dark" productionEnabled />

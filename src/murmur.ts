@@ -176,6 +176,17 @@ export class Murmur implements Ticker {
 
   // MARK: Reading and editing
 
+  /// Which renderer this presence ended up on. 'pending' until the device
+  /// request settles, which is one turn of the event loop on a browser with
+  /// WebGPU and immediate everywhere else. Exposed because "is this the
+  /// WebGPU path?" is otherwise only answerable by looking at pixels, and the
+  /// two paths are meant to look alike.
+  get backend(): 'webgpu' | 'webgl2' | 'pending' {
+    if (this.gpu) return 'webgpu';
+    if (this.ctx) return 'webgl2';
+    return 'pending';
+  }
+
   get style(): Style {
     return this._style;
   }

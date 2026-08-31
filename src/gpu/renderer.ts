@@ -10,7 +10,7 @@
 // visible than the cost it is saving.
 
 import { frame, init, sampler, surface, timer } from 'vgpu';
-import type { Gpu, Surface, Timer } from 'vgpu';
+import type { Gpu, Surface, Timer, TimerSpan } from 'vgpu';
 import { GpuOrb } from './orb.ts';
 import type { Look } from './orb.ts';
 import { wgsl } from './sources.browser.ts';
@@ -30,6 +30,13 @@ const CADENCE = 0.9;
 /// business owning the frame.
 const BUDGET_MS = 16;
 
+/// How long the device request is given before the page stops waiting for it.
+/// A browser that exposes `navigator.gpu` but cannot actually produce an
+/// adapter -- WebGPU disabled by flag or policy, a blocklisted driver -- can
+/// leave `requestAdapter` pending indefinitely, and a presence that is still
+/// waiting is a presence that has drawn nothing. Three seconds, then WebGL2.
+const ADAPTER_TIMEOUT_MS = 3000;
+
 export interface GpuHandle {
   readonly orb: GpuOrb;
   resize(width: number, height: number): void;
@@ -39,8 +46,16 @@ export interface GpuHandle {
 class Backend {
   readonly gpu: Gpu;
   private readonly linear: GPUSampler;
-  private readonly timer: Timer | null;
+  private timer: Timer | null;
   private readonly handles = new Set<Handle>();
+  /// EXACTLY ONE PRESENCE IS INSTRUMENTED. A timer result key holds a single
+  /// begin/end pair per frame, so two passes asking for the same span name in
+  /// one frame is an error -- and a page that shows one species more than once
+  /// (a featured orb, its size row, its grid tile) does exactly that. Keying by
+  /// instance would make the names unique but would also put every orb's passes
+  /// in the query set for a number nobody reads. One probe is the measurement,
+  /// and the rest of the page is uninstrumented.
+  private probe: Handle | null = null;
   private scale = 1;
   private lastAdjust = 0;
   private gpuMs = 0;
@@ -64,8 +79,36 @@ class Backend {
     });
   }
 
+  /// A span, or nothing. Nothing is always a safe answer: the resolution
+  /// controller falls back to frame time and every other behaviour is
+  /// identical. Timing is a measurement, never a dependency.
+  private span(handle: Handle, name: string): TimerSpan | undefined {
+    if (!this.timer || this.probe !== handle) return undefined;
+    try {
+      return this.timer.span(name);
+    } catch {
+      this.dropTimer();
+      return undefined;
+    }
+  }
+
+  /// Give up on GPU timing for the life of the page and carry on with frame
+  /// time. Called from anywhere the timer misbehaves.
+  private dropTimer(): void {
+    if (!this.timer) return;
+    const t = this.timer;
+    this.timer = null;
+    this.gpuMs = 0;
+    try {
+      t.dispose();
+    } catch {
+      // Disposing a timer that has already failed is not worth a second error.
+    }
+  }
+
   attach(canvas: HTMLCanvasElement, style: Style, look?: Partial<Look>): GpuHandle {
     const view = surface(this.gpu, canvas, { autoResize: false, alphaMode: 'opaque' });
+    let handle: Handle;
     const orb = new GpuOrb({
       gpu: this.gpu,
       wgsl,
@@ -73,16 +116,23 @@ class Backend {
       output: view,
       style,
       look,
-      span: this.timer ? (name) => this.timer!.span(`${style}:${name}`) : undefined,
+      // Read through the handle at call time, so promoting a new probe after
+      // the old one is destroyed needs no rebuild.
+      span: (name) => this.span(handle, name),
     });
-    const handle = new Handle(this, view, orb);
+    handle = new Handle(this, view, orb);
     this.handles.add(handle);
+    if (!this.probe) this.probe = handle;
     void orb.warm();
     return handle;
   }
 
   detach(handle: Handle): void {
     this.handles.delete(handle);
+    if (this.probe === handle) {
+      // Promote whoever is left, so the page keeps a measurement.
+      this.probe = this.handles.values().next().value ?? null;
+    }
   }
 
   /// The render scale the whole page is currently allowed. Applied by each
@@ -100,9 +150,21 @@ class Backend {
     }
     this.lastFrameAt = now;
 
-    frame(this.gpu, (f) => {
-      for (const handle of this.handles) handle.orb.record(f);
-    });
+    // A frame must never take the page down with it. The one failure seen in
+    // the wild was the timer, so that is what gets dropped first; anything else
+    // costs this frame and the next one starts clean.
+    try {
+      frame(this.gpu, (f) => {
+        for (const handle of this.handles) handle.orb.record(f);
+      });
+    } catch (error) {
+      if (this.timer) {
+        this.dropTimer();
+      } else {
+        console.warn('murmur: frame failed, continuing', error);
+      }
+      return;
+    }
 
     this.adapt(now);
   }
@@ -115,7 +177,12 @@ class Backend {
     // the page -- so it is given a wider band before it acts.
     const measured = this.timer && this.gpuMs > 0 ? this.gpuMs : this.frameMs;
     if (measured <= 0) return;
-    const budget = this.timer && this.gpuMs > 0 ? BUDGET_MS : 1000 / 30;
+    // The probe measures ONE presence, so its budget is the page's divided by
+    // how many are on it. A rough proxy -- orbs differ in size -- but the
+    // controller only needs to know which side of the line the page is on.
+    const budget = this.timer && this.gpuMs > 0
+      ? BUDGET_MS / Math.max(this.handles.size, 1)
+      : 1000 / 30;
     let next = this.scale;
     if (measured > budget * 1.15) next = this.scale - STEP;
     else if (measured < budget * 0.6) next = this.scale + STEP;
@@ -180,21 +247,34 @@ export function initGpu(): Promise<Backend | null> {
     return pending;
   }
   pending = (async () => {
+    let timedOut = false;
     try {
       // Timestamps are asked for, never required: without them the resolution
       // controller reads frame time instead and everything else is identical.
-      let gpu: Gpu;
-      let useTimer = true;
-      try {
-        gpu = await init({ requiredFeatures: ['timestamp-query'] });
-      } catch {
-        gpu = await init();
-        useTimer = false;
+      const request = (async () => {
+        try {
+          return { gpu: await init({ requiredFeatures: ['timestamp-query'] }), useTimer: true };
+        } catch {
+          return { gpu: await init(), useTimer: false };
+        }
+      })();
+      const settled = await Promise.race([
+        request,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), ADAPTER_TIMEOUT_MS)),
+      ]);
+      if (!settled) {
+        timedOut = true;
+        // A device that turns up after the page gave up is not wanted; let it
+        // go rather than leaving an orphan holding GPU memory.
+        void request.then(({ gpu }) => gpu.dispose()).catch(() => {});
+        return null;
       }
-      backend = new Backend(gpu, useTimer);
+      backend = new Backend(settled.gpu, settled.useTimer);
       return backend;
     } catch {
       return null;
+    } finally {
+      if (timedOut) console.warn('murmur: no WebGPU adapter in time, using WebGL2');
     }
   })();
   return pending;

@@ -178,4 +178,24 @@ canvas.addEventListener('pointerup', () => {
 
 api.setStyle(styles[0]);
 
+// Which renderer actually took the page. The two paths are meant to look
+// alike, so this is the only honest way to tell them apart at a glance.
+const backendLabel = document.getElementById('backend');
+if (backendLabel) {
+  let waited = 0;
+  const show = () => {
+    const kind = featured.backend;
+    backendLabel.textContent = kind === 'pending' ? 'starting' : kind;
+    // Bounded: a poll that never stops keeps the page busy forever, which is
+    // exactly what a stuck adapter request used to cause.
+    if (kind === 'pending' && waited < 6000) {
+      waited += 150;
+      setTimeout(show, 150);
+    } else if (kind === 'pending') {
+      backendLabel.textContent = 'unavailable';
+    }
+  };
+  show();
+}
+
 mount(Panel, { target: document.getElementById('panel'), props: { api } });

@@ -48,6 +48,12 @@ export const DEFAULT_LOOK: Look = {
 
 const MAX_LEVELS = 4;
 
+/// Labels are debug strings rather than keys, so duplicates are legal -- but
+/// this incident was diagnosed from a label, and a page with five aura orbs on
+/// it should not report five identically named targets. Every instance gets a
+/// number.
+let instances = 0;
+
 export interface GpuOrbOptions {
   gpu: Gpu;
   wgsl: (name: string) => ShaderInput;
@@ -79,6 +85,8 @@ export class GpuOrb {
 
   constructor(options: GpuOrbOptions) {
     const { gpu, wgsl, linear, output, style } = options;
+    const id = ++instances;
+    const tag = `${style}#${id}`;
     this.output = output;
     this.span = options.span ?? (() => undefined);
     this.look = { ...DEFAULT_LOOK, ...options.look };
@@ -110,19 +118,19 @@ export class GpuOrb {
       tapsHi: 20,
     });
 
-    this.hdr = target(gpu, { size: [16, 16], format: 'rgba16float', label: `murmur-hdr-${style}` });
-    this.noBloom = target(gpu, { size: [1, 1], format: 'rgba16float', label: 'murmur-bloom-off' });
+    this.hdr = target(gpu, { size: [16, 16], format: 'rgba16float', label: `murmur-hdr-${tag}` });
+    this.noBloom = target(gpu, { size: [1, 1], format: 'rgba16float', label: `murmur-bloom-off-${tag}` });
     for (let i = 0; i < MAX_LEVELS; i++) {
-      this.mips.push(target(gpu, { size: [8, 8], format: 'rgba16float', label: `murmur-bloom-${i}` }));
+      this.mips.push(target(gpu, { size: [8, 8], format: 'rgba16float', label: `murmur-bloom-${tag}-${i}` }));
     }
 
     this.species = effect(gpu, wgsl(`species/${style}`), {
-      label: `murmur-${style}`,
+      label: `murmur-species-${tag}`,
       set: { orb: this.globals },
     });
 
     this.bright = effect(gpu, wgsl('post/bright'), {
-      label: 'murmur-bloom-bright',
+      label: `murmur-bloom-bright-${tag}`,
       set: {
         params: { srcTexel: [1, 1], threshold: this.look.bloomThreshold, knee: this.look.bloomKnee },
         src: this.hdr,
@@ -134,20 +142,20 @@ export class GpuOrb {
     // written last.
     for (let i = 1; i < MAX_LEVELS; i++) {
       this.downs.push(effect(gpu, wgsl('post/down'), {
-        label: `murmur-bloom-down-${i}`,
+        label: `murmur-bloom-down-${tag}-${i}`,
         set: { params: { srcTexel: [1, 1] }, src: this.mips[i - 1], samp: linear },
       }));
     }
     for (let i = 0; i < MAX_LEVELS - 1; i++) {
       this.ups.push(effect(gpu, wgsl('post/up'), {
-        label: `murmur-bloom-up-${i}`,
+        label: `murmur-bloom-up-${tag}-${i}`,
         blend: 'additive',
         set: { params: { srcTexel: [1, 1], radius: this.look.bloomRadius, weight: 1 }, src: this.mips[i + 1], samp: linear },
       }));
     }
 
     this.present = effect(gpu, wgsl('post/present'), {
-      label: 'murmur-present',
+      label: `murmur-present-${tag}`,
       set: {
         params: {
           resolution: [1, 1],
