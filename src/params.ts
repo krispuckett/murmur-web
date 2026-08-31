@@ -4,8 +4,8 @@
 // change read as one material rearranging itself rather than as two materials
 // swapped.
 
-import type { Params, Style } from './types';
-import { characterDefaults } from './styles';
+import type { Params, Style } from './types.ts';
+import { characterDefaults } from './styles.ts';
 
 /// Exactly four values, always. Missing entries fall back to the style's tuned
 /// default, extra entries are dropped.

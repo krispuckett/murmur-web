@@ -28,12 +28,14 @@
       tone2: { type: 'color', default: '#e88c3c' },
       duotone: false,
     },
-    // The render dials are the performance pass made visible: drag resolution
-    // to 1 and back to 0.7 and the difference is the thing to look for.
+    // The render dials. Both now default to native: the orbs render at the
+    // device's full pixel ratio and the shared controller is what steps the
+    // resolution down when a machine cannot hold it. Dragging resolution below
+    // 1 is how to see what that controller does, not where it starts.
     render: {
       fps: [30, 5, 60, 1],
-      resolution: [0.7, 0.25, 1, 0.05],
-      dprCap: [1.5, 1, 3, 0.5],
+      resolution: [1, 0.5, 1, 0.05],
+      dprCap: [3, 1, 4, 0.5],
     },
   });
 

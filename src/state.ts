@@ -10,8 +10,8 @@
 // stateTau so a species can add its own expression for the two states that
 // earn one.
 
-import type { Entry, Params, State, Style } from './types';
-import { characterDefaults } from './styles';
+import type { Entry, Params, State, Style } from './types.ts';
+import { characterDefaults } from './styles.ts';
 
 /// What the shader is told. Fixed by the contract in SPEC.md; a species
 /// branches on it, so these numbers are not free to move.

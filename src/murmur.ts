@@ -23,11 +23,11 @@ import type {
   RGBA,
   State,
   Style,
-} from './types';
-import { STATES } from './types';
-import { INK, parseColor, TONE } from './color';
-import { blendInto, completeParams, equalParams, resolveCharacter } from './params';
-import { hasArc, isStyle } from './styles';
+} from './types.ts';
+import { STATES } from './types.ts';
+import { INK, parseColor, TONE } from './color.ts';
+import { blendInto, completeParams, equalParams, resolveCharacter } from './params.ts';
+import { hasArc, isStyle } from './styles.ts';
 import {
   defaultEntry,
   ease,
@@ -38,20 +38,27 @@ import {
   seedParameters,
   speedBoost,
   STATE_INDEX,
-} from './state';
+} from './state.ts';
 import {
   ACTIVITY_SPEED_LIFT,
   LEVEL_GLOW_LIFT,
   SignalEnvelope,
-} from './signals';
-import { Frame, sharedRenderer } from './renderer';
-import { hasShader } from './shaders';
-import type { Ticker } from './clock';
-import { join, leave, seconds } from './clock';
+} from './signals.ts';
+import { Frame, sharedRenderer } from './renderer.ts';
+import { gpuBackend, gpuPossible, initGpu } from './gpu/renderer.ts';
+import type { GpuHandle } from './gpu/renderer.ts';
+import { hasShader } from './shaders/index.ts';
+import type { Ticker } from './clock.ts';
+import { join, leave, seconds } from './clock.ts';
 
 export class Murmur implements Ticker {
   private readonly canvas: HTMLCanvasElement;
-  private readonly ctx: CanvasRenderingContext2D | null;
+  /// Exactly one of these is live. WebGPU draws straight into the canvas
+  /// through its own surface; the WebGL2 fallback draws into the shared
+  /// context and blits through this 2D one.
+  private ctx: CanvasRenderingContext2D | null = null;
+  private gpu: GpuHandle | null = null;
+  private readonly usesGpu: boolean;
 
   private _style: Style;
   private _state: State;
@@ -112,7 +119,11 @@ export class Murmur implements Ticker {
 
   constructor(canvas: HTMLCanvasElement, options: MurmurOptions = {}) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    // A canvas that has been given a 2D context can never be given a WebGPU
+    // one, so when WebGPU is even possible the canvas is left alone until the
+    // device resolves. If it refuses, the 2D context is taken then instead.
+    this.usesGpu = gpuPossible();
+    if (!this.usesGpu) this.ctx = canvas.getContext('2d', { alpha: false });
 
     const style = options.style ?? 'aura';
     if (!isStyle(style)) throw new Error(`murmur: unknown style "${String(style)}"`);
@@ -145,8 +156,8 @@ export class Murmur implements Ticker {
 
     this._fps = options.fps ?? 30;
     this.clockFps = this._fps;
-    this._maxPixelRatio = options.maxPixelRatio ?? 1.5;
-    this._resolution = options.resolution ?? 0.7;
+    this._maxPixelRatio = options.maxPixelRatio ?? Infinity;
+    this._resolution = options.resolution ?? 1;
     this.animated = options.animated ?? true;
     this.stillTime = options.stillTime ?? 4;
 
@@ -157,9 +168,10 @@ export class Murmur implements Ticker {
     this.previousState = this._state;
 
     this.observe();
-    this.measure();
+    if (this.usesGpu) this.requestGpu();
+    else this.measure();
     if (this.animated) this.start();
-    else this.render();
+    else if (!this.usesGpu) this.render();
   }
 
   // MARK: Reading and editing
@@ -178,6 +190,16 @@ export class Murmur implements Ticker {
     this._style = next;
     for (const state of STATES) {
       this._states[state].character = resolveCharacter(undefined, next);
+    }
+    // On WebGPU a species IS a pipeline, so switching style rebuilds this
+    // presence's chain. The WebGL2 path only swaps which cached program the
+    // shared context draws with.
+    const backend = gpuBackend();
+    if (this.gpu && backend) {
+      this.gpu.destroy();
+      this.gpu = backend.attach(this.canvas, next, undefined);
+      this.dirtySize = true;
+      this.measure();
     }
     this.renderIfStill();
   }
@@ -351,6 +373,8 @@ export class Murmur implements Ticker {
   destroy(): void {
     this.destroyed = true;
     this.stop();
+    this.gpu?.destroy();
+    this.gpu = null;
     this.observer?.disconnect();
     this.observer = null;
     this.resizeObserver?.disconnect();
@@ -358,6 +382,22 @@ export class Murmur implements Ticker {
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibility);
     }
+  }
+
+  /// Ask for the shared device. Resolves once for the page; if it refuses,
+  /// this presence takes the 2D context and the WebGL2 fallback instead, which
+  /// is still possible because the canvas has not been touched.
+  private async requestGpu(): Promise<void> {
+    const backend = await initGpu();
+    if (this.destroyed) return;
+    if (backend) {
+      this.gpu = backend.attach(this.canvas, this._style, undefined);
+    } else {
+      this.ctx = this.canvas.getContext('2d', { alpha: false });
+    }
+    this.dirtySize = true;
+    this.measure();
+    if (!this.running) this.render();
   }
 
   /// One frame, now. A host that drives its own clock can call this instead of
@@ -451,8 +491,42 @@ export class Murmur implements Ticker {
     f.tiltY = this.tiltY;
     f.epoch = 0;
 
+    if (this.pxW < 1 || this.pxH < 1) return;
+
+    // WebGPU: the values go into this presence's uniform block and the shared
+    // backend records every orb on the page into one command buffer at the end
+    // of the tick. Nothing is drawn here.
+    if (this.gpu) {
+      this.gpu.orb.globals.set({
+        ink: [f.ink.r, f.ink.g, f.ink.b, f.ink.a],
+        tone: [f.tone.r, f.tone.g, f.tone.b, f.tone.a],
+        tone2: [f.tone2.r, f.tone2.g, f.tone2.b, f.tone2.a],
+        size: [f.sizeW, f.sizeH],
+        tilt: [f.tiltX, f.tiltY],
+        time: f.time,
+        pixelScale: f.pixelScale,
+        hueShift: f.hueShift,
+        formScale: f.formScale,
+        speed: f.speed,
+        depth: f.depth,
+        glow: f.glow,
+        c0: f.c0,
+        c1: f.c1,
+        c2: f.c2,
+        c3: f.c3,
+        epoch: f.epoch,
+        stateIndex: f.stateIndex,
+        stateTau: f.stateTau,
+        level: f.level,
+        activity: f.activity,
+        taps: f.taps,
+        tapsHi: f.tapsHi,
+      });
+      return;
+    }
+
     const renderer = sharedRenderer();
-    if (!renderer || !this.ctx || this.pxW < 1 || this.pxH < 1) return;
+    if (!renderer || !this.ctx) return;
     const source = renderer.render(this._style, f);
     if (!source) return;
     // The orb rendered into the bottom-left of the shared buffer; WebGL's
@@ -499,7 +573,7 @@ export class Murmur implements Ticker {
   }
 
   set resolution(value: number) {
-    const next = Number.isFinite(value) ? Math.min(Math.max(value, 0.25), 2) : 0.7;
+    const next = Number.isFinite(value) ? Math.min(Math.max(value, 0.25), 2) : 1;
     if (next === this._resolution) return;
     this._resolution = next;
     this.dirtySize = true;
@@ -514,7 +588,7 @@ export class Murmur implements Ticker {
   }
 
   set pixelRatioCap(value: number) {
-    const next = Number.isFinite(value) ? Math.min(Math.max(value, 0.5), 3) : 1.5;
+    const next = Number.isFinite(value) ? Math.min(Math.max(value, 0.5), 4) : Infinity;
     if (next === this._maxPixelRatio) return;
     this._maxPixelRatio = next;
     this.dirtySize = true;
@@ -541,9 +615,14 @@ export class Murmur implements Ticker {
     if (pxW !== this.pxW || pxH !== this.pxH) {
       this.pxW = pxW;
       this.pxH = pxH;
-      this.canvas.width = pxW;
-      this.canvas.height = pxH;
+      // The WebGPU surface owns the canvas's backing store; setting width or
+      // height here would reconfigure the context out from under it.
+      if (!this.gpu) {
+        this.canvas.width = pxW;
+        this.canvas.height = pxH;
+      }
     }
+    this.gpu?.resize(pxW, pxH);
     const f = this.frame;
     f.width = pxW;
     f.height = pxH;

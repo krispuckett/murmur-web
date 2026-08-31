@@ -1,6 +1,6 @@
 # murmur-web
 
-Responsive AI presences for the web. The same volumetric glass orbs as [Murmur](https://github.com/krispuckett/murmur), ported from Metal to WebGL2. Zero runtime dependencies.
+Responsive AI presences for the web. The same volumetric glass orbs as [Murmur](https://github.com/krispuckett/murmur), ported from Metal to WebGPU. One dependency: [vgpu](https://vgpu.sh).
 
 ![The collection](assets/collection.png)
 
@@ -8,8 +8,9 @@ Responsive AI presences for the web. The same volumetric glass orbs as [Murmur](
 - **6 states**: idle, listening, thinking, responding, success, error, with the same eased transitions and entry envelopes as the Swift package
 - **Live signals**: `level` (voice) and `activity` (typing / token stream) move the material, smoothed with a fast attack and a slow release
 - **Duotone, light mode, pointer or gyro parallax** built in
-- One fullscreen triangle per orb per frame, one shared clock and one shared WebGL context for the whole page, paused offscreen and when the tab is hidden
-- Renders at 0.7 resolution with the device pixel ratio capped at 1.5, and drops interior samples as the orb gets smaller. Both are dials
+- **WebGPU and WGSL** through vgpu, with the WebGL2 renderer kept as an automatic fallback. Same public API on both
+- **Linear light end to end.** Every species renders radiance into an `rgba16float` target; one present pass owns exposure, bloom, the tone curve, the dither and the sRGB encode
+- **Full native device pixel ratio**, with adaptive resolution measured from GPU time where `timestamp-query` exists and frame time where it does not
 - The Metal is the source of truth: same rail, same knee, same dither, same tempo. Divergences are marked `PORT:` in the source
 
 ## Install
@@ -17,6 +18,8 @@ Responsive AI presences for the web. The same volumetric glass orbs as [Murmur](
 Not on npm yet. Two ways in:
 
 ```bash
+npm install vgpu
+
 # 1. Copy the library into your project and import the source
 cp -r murmur-web/src your-app/src/murmur
 
@@ -24,7 +27,7 @@ cp -r murmur-web/src your-app/src/murmur
 npm install && npm run build     # -> dist/murmur.js + dist/*.d.ts
 ```
 
-Either way there is nothing to install at runtime: no shader files to serve, no assets, no dependencies.
+The WGSL is resolved at build time by `@vgpu/wgsl`'s Vite loader, so there are still no shader files to serve and no assets. `vgpu` is the one runtime dependency and stays external to the bundle.
 
 ## Use
 
@@ -62,12 +65,30 @@ const orb = new Murmur(canvas, await fetch('/aura.json').then((r) => r.json()));
 
 `orb.toJSON()` writes the same shape back out.
 
+## Verifying by pixels
+
+The port is checked headless, from the same WGSL the browser runs:
+
+```bash
+npm run contact                        # out/contact-sheet.png, all eighteen
+npm run shot -- aura --size 512        # out/aura.png
+npm run shot -- --state success --time 0.5
+```
+
+That loop, not a browser, is how the tone curve, the bloom threshold and the
+translation itself were settled. The sheet is compared directly against the
+native Metal captures in the murmur repo's `Assets/collection.png`.
+
+`npm run wgsl` re-runs the GLSL-to-WGSL translation in `tools/`, which is how
+the arithmetic gets copied rather than retyped.
+
 ## Cost
 
-- One shared WebGL2 context and one shared clock serve every orb on the page: one compile per species, one timer and one animation frame for the whole page
-- `resolution` (0.7) and `maxPixelRatio` (1.5) set how many fragments an orb actually costs. At a device ratio of 2 a 120 px orb renders 126 px across rather than 240, which is a quarter of the work
+- One device, one shared clock and one command buffer per frame serve every orb on the page
+- Orbs render at full native device pixel ratio. When the machine cannot hold it, the shared resolution controller steps down in small moves on a slow cadence, from GPU milliseconds where the adapter can report them
 - Interior samples come off as the orb shrinks: five down to one, so a chip costs a fraction of a stage
-- Nothing in the frame loop allocates, uniform locations are cached at link time, and a uniform that has not moved is not uploaded again
+- `resolution` and `maxPixelRatio` are still there for a host that wants to trade sharpness for battery; both default to native
+- Nothing in the frame loop allocates
 
 ## Demo
 
@@ -81,6 +102,7 @@ DialKit needs a framework host, so the demo mounts one small Svelte island for t
 
 ## Requirements
 
-- WebGL2 (Safari 15+, Chrome 56+, Firefox 51+)
+- WebGPU (Chrome 113+, Safari 26+, Firefox 141+) for the full pipeline
+- WebGL2 everywhere else, chosen automatically; the same species, without the linear-light present pass
 
 MIT license.

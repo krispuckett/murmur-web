@@ -20,13 +20,26 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "shot": "node tools/shot.ts",
+    "contact": "node tools/contact.ts",
+    "wgsl": "node tools/glsl2wgsl.ts",
+    "build:site": "vite build --config vite.site.config.ts"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^4.0.4",
+    "@types/node": "^26.4.0",
+    "@types/pngjs": "^6.0.5",
+    "@vgpu/wgsl": "^0.3.1",
+    "@vgpu/wgsl-std": "^0.3.1",
+    "@webgpu/types": "^0.1.72",
     "dialkit": "^1.4.3",
+    "pngjs": "^7.0.0",
     "svelte": "^5.57.0",
-    "typescript": "~5.6.3",
+    "typescript": "^5.9.3",
     "vite": "^5.4.10"
+  },
+  "dependencies": {
+    "vgpu": "^0.3.1"
   }
 }

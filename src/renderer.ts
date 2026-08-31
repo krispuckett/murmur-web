@@ -16,8 +16,8 @@
 // it is not in the document -- so the flag costs nothing here and removes the
 // only ordering assumption the blit would otherwise rest on.
 
-import type { RGBA, Style } from './types';
-import { fragmentSource, VERTEX } from './shaders';
+import type { RGBA, Style } from './types.ts';
+import { fragmentSource, VERTEX } from './shaders/index.ts';
 
 /// Everything one draw needs. Allocated once per orb and mutated in place: the
 /// runtime loop is not allowed to allocate.

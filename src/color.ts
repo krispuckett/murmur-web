@@ -2,7 +2,7 @@
 // as SwiftUI hands Metal a half4, so nothing here converts spaces: the rail
 // does that in the shader and it is the only place that should.
 
-import type { ColorLike, RGBA } from './types';
+import type { ColorLike, RGBA } from './types.ts';
 
 /// The house ink. Not black: black is a hole, this is a ground.
 export const INK: RGBA = { r: 0.039, g: 0.039, b: 0.043, a: 1 };

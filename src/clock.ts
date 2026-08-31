@@ -14,6 +14,8 @@
 // The loop allocates nothing: the ticker list is an array walked by index, and
 // the two callbacks are module-level functions rather than closures.
 
+import { flushGpu } from './gpu/renderer.ts';
+
 export interface Ticker {
   /// Frames per second this presence wants.
   clockFps: number;
@@ -83,6 +85,10 @@ function onFrame(): void {
     ticker.tick(now);
     if (tickers[i] !== ticker) i--;
   }
+  // Every presence has written its uniforms; now the WebGPU backend turns the
+  // whole page into one command buffer. The WebGL2 fallback has already drawn
+  // and this is a no-op for it.
+  flushGpu(now);
   // Recomputed every tick rather than only on join, so a presence that changes
   // its own cadence mid-run is not held to the rate it registered at. It is a
   // walk over a list that is never long.

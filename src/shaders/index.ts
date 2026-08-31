@@ -1,26 +1,26 @@
 // The registry. One program per species, assembled from the shared kit plus the
 // species body, exactly as the Metal file is one kit plus eighteen functions.
 
-import type { Style } from '../types';
-import { ARGS, KIT, VERTEX } from './kit';
-import { AURA } from './aura';
-import { DROPLET } from './droplet';
-import { NEBULA } from './nebula';
-import { PRISM } from './prism';
-import { LIMN } from './limn';
-import { DUET } from './duet';
-import { FATHOM } from './fathom';
-import { ARC } from './arc';
-import { OPAL } from './opal';
-import { COMET } from './comet';
-import { STILL } from './still';
-import { FLUX } from './flux';
-import { TEMPEST } from './tempest';
-import { HELIX } from './helix';
-import { GEODE } from './geode';
-import { SOL } from './sol';
-import { ABYSS } from './abyss';
-import { CHORUS } from './chorus';
+import type { Style } from '../types.ts';
+import { ARGS, KIT, VERTEX } from './kit.ts';
+import { AURA } from './aura.ts';
+import { DROPLET } from './droplet.ts';
+import { NEBULA } from './nebula.ts';
+import { PRISM } from './prism.ts';
+import { LIMN } from './limn.ts';
+import { DUET } from './duet.ts';
+import { FATHOM } from './fathom.ts';
+import { ARC } from './arc.ts';
+import { OPAL } from './opal.ts';
+import { COMET } from './comet.ts';
+import { STILL } from './still.ts';
+import { FLUX } from './flux.ts';
+import { TEMPEST } from './tempest.ts';
+import { HELIX } from './helix.ts';
+import { GEODE } from './geode.ts';
+import { SOL } from './sol.ts';
+import { ABYSS } from './abyss.ts';
+import { CHORUS } from './chorus.ts';
 
 export { VERTEX };
 

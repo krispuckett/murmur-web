@@ -3,7 +3,7 @@
 // the one line that says what species it is. SPEC.md's glass roster table is
 // the source; this file is its transcription.
 
-import type { Knob, Style } from './types';
+import type { Knob, Style } from './types.ts';
 
 export const STYLES: readonly Style[] = [
   'aura',
