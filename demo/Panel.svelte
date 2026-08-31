@@ -10,6 +10,16 @@
   let { api } = $props();
 
   const selection = $state({ style: api.styles[0], state: 'thinking' });
+
+  // The stage recenters itself in whatever room the panel leaves it, so the
+  // page needs to know whether the panel is open. Desktop starts open, a
+  // phone starts folded to the pill where the panel would cover the orb.
+  const startOpen =
+    typeof matchMedia !== 'undefined' && matchMedia('(min-width: 760px)').matches;
+  const noteOpen = (open) => {
+    document.documentElement.dataset.dial = open ? 'open' : 'closed';
+  };
+  noteOpen(startOpen);
 </script>
 
 <Presence {api} {selection} />
@@ -27,6 +37,16 @@
 
 <!--
   productionEnabled, because DialKit hides itself in production builds and this
-  demo IS the build: the panel is the point of the page, not a dev affordance.
+  demo IS the build: the panel is one of the points of the page, not a dev
+  affordance. Popover is DialKit's own idiom: it owns the top-right corner as
+  a floating instrument over the full-bleed stage, open on a desktop, folded
+  to its pill on a phone where it would cover the orb.
 -->
-<DialRoot mode="inline" theme="dark" productionEnabled />
+<DialRoot
+  mode="popover"
+  position="top-right"
+  theme="dark"
+  productionEnabled
+  defaultOpen={startOpen}
+  onOpenChange={noteOpen}
+/>

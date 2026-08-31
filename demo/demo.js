@@ -22,20 +22,20 @@ const sizeOrbs = ['size120', 'size46', 'size18'].map(
   (id) => new Murmur(document.getElementById(id), { style: styles[0], state: 'thinking' }),
 );
 
-// The grid: one presence per species, all on the shared 30 fps clock.
-const grid = document.getElementById('grid');
+// The rail: every species live at its 46 pt chip mount, all on the shared
+// 30 fps clock. Picker and roster in one line under the stage.
+const rail = document.getElementById('rail');
 const cells = new Map();
 for (const style of styles) {
-  const cell = document.createElement('div');
-  cell.className = 'cell';
+  const dot = document.createElement('div');
+  dot.className = 'dot';
+  dot.title = style;
   const canvas = document.createElement('canvas');
-  const name = document.createElement('span');
-  name.textContent = style;
-  cell.append(canvas, name);
-  grid.append(cell);
+  dot.append(canvas);
+  rail.append(dot);
   const orb = new Murmur(canvas, { style, state: 'thinking' });
-  cells.set(style, { cell, orb });
-  cell.addEventListener('click', () => api.setStyle(style, true));
+  cells.set(style, { cell: dot, orb });
+  dot.addEventListener('click', () => api.setStyle(style, true));
 }
 
 const gridOrbs = [...cells.values()].map((c) => c.orb);
@@ -83,8 +83,25 @@ export const api = {
     if (featured.style !== style) {
       for (const orb of leadOrbs) orb.style = style;
     }
-    caption.textContent = SPECIES[style];
-    for (const [name, entry] of cells) entry.cell.classList.toggle('on', name === style);
+    caption.innerHTML = '';
+    const name = document.createElement('strong');
+    name.textContent = style;
+    const sep = document.createElement('span');
+    sep.className = 'sep';
+    sep.textContent = '·';
+    const words = document.createElement('em');
+    words.textContent = SPECIES[style];
+    caption.append(name, sep, words);
+    for (const [key, entry] of cells) {
+      const on = key === style;
+      entry.cell.classList.toggle('on', on);
+      // Keep the chosen species in the rail's view without ever moving the
+      // page itself, which scrollIntoView is allowed to do.
+      if (on && rail.scrollWidth > rail.clientWidth) {
+        const target = entry.cell.offsetLeft - (rail.clientWidth - entry.cell.offsetWidth) / 2;
+        rail.scrollTo({ left: target, behavior: 'smooth' });
+      }
+    }
     // A click on a grid tile has to reach the panel's select, or the two
     // disagree about what is on stage.
     if (fromGrid && onStyleFromGrid) onStyleFromGrid(style);

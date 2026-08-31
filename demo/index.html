@@ -16,6 +16,7 @@
         --ground: #0b0a10;
         --surface: #100e17;
         --line: #1c1a24;
+        --ring: #2e2a3d;
         --text: #e6e3ef;
         --bright: #f4f2fa;
         --dim: #7d7890;
@@ -36,11 +37,6 @@
         line-height: 1.6;
         -webkit-font-smoothing: antialiased;
       }
-      body {
-        padding: 36px 32px 0;
-        max-width: 1120px;
-        margin: 0 auto;
-      }
       a {
         color: var(--dim);
         text-decoration: none;
@@ -49,13 +45,30 @@
       a:hover {
         color: var(--text);
       }
+      canvas {
+        display: block;
+        border-radius: 50%;
+      }
 
-      /* Header */
+      /* The stage: the whole first viewport is the instrument. When the dial
+         panel is open on a wide screen, the stage recenters in the room the
+         panel leaves it. */
+      .stage {
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        padding: 24px 32px 20px;
+        transition: padding-right 260ms ease;
+      }
+      @media (min-width: 1100px) {
+        html[data-dial='open'] .stage {
+          padding-right: 336px;
+        }
+      }
       header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 16px;
+        gap: 28px;
       }
       .mark {
         font-size: 12px;
@@ -72,56 +85,21 @@
         gap: 4px;
       }
       nav a {
-        padding: 12px 12px;
+        padding: 12px 10px;
         margin: -12px 0;
       }
 
-      /* Lede */
-      .lede {
-        padding: 88px 0 56px;
-        max-width: 620px;
-      }
-      h1 {
-        font-family: var(--sans);
-        font-size: 34px;
-        line-height: 1.18;
-        font-weight: 600;
-        letter-spacing: -0.015em;
-        color: var(--bright);
-        margin: 0 0 14px;
-      }
-      h1 span {
-        color: var(--dim);
-      }
-      .lede p {
-        color: var(--dim);
-        font-size: 13px;
-        margin: 0;
-        max-width: 54ch;
-      }
-
-      /* Stage */
-      .stage {
-        display: flex;
-        gap: 40px 56px;
-        align-items: flex-start;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        padding-bottom: 48px;
-        border-bottom: 1px solid var(--line);
-      }
-      .featured {
+      .hero {
+        flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 20px;
         align-items: center;
-      }
-      canvas {
-        display: block;
-        border-radius: 50%;
+        justify-content: center;
+        gap: 22px;
+        padding: 16px 0 8px;
       }
       #featured {
-        width: min(320px, calc(100vw - 64px));
+        width: min(clamp(250px, 42vh, 400px), calc(100vw - 56px));
         aspect-ratio: 1 / 1;
         height: auto;
         cursor: grab;
@@ -129,6 +107,24 @@
       }
       #featured:active {
         cursor: grabbing;
+      }
+      .caption {
+        text-align: center;
+        max-width: 56ch;
+        min-height: 2.6em;
+        padding: 0 12px;
+      }
+      .caption strong {
+        color: var(--text);
+        font-weight: 500;
+      }
+      .caption .sep {
+        color: var(--faint);
+        padding: 0 6px;
+      }
+      .caption em {
+        color: var(--dim);
+        font-style: normal;
       }
       .states {
         display: flex;
@@ -155,24 +151,68 @@
         color: var(--bright);
         border-color: var(--line);
       }
-      .caption {
-        color: var(--dim);
-        text-align: center;
-        max-width: 320px;
-        min-height: 2.6em;
+
+      /* The rail: every species live at its 46 pt chip mount, the picker and
+         the roster in one line. */
+      .rail {
+        display: flex;
+        gap: 10px;
+        justify-content: safe center;
+        overflow-x: auto;
+        padding: 10px 24px 14px;
+        margin: 0 -8px;
+        scrollbar-width: none;
+        -webkit-mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+        mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
       }
-      /* Scale truth: the three mounts the species were designed against, all
-         live at once, so a small-mount adaptation can never hide. */
+      .rail::-webkit-scrollbar {
+        display: none;
+      }
+      .dot {
+        flex: 0 0 auto;
+        padding: 4px;
+        border: 1px solid transparent;
+        border-radius: 50%;
+        cursor: pointer;
+        transition: border-color 140ms ease;
+      }
+      .dot:hover {
+        border-color: var(--line);
+      }
+      .dot.on {
+        border-color: var(--ring);
+      }
+      .dot canvas {
+        width: 46px;
+        height: 46px;
+      }
+
+      /* Below the fold */
+      section {
+        max-width: 1120px;
+        margin: 0 auto;
+        padding-left: 32px;
+        padding-right: 32px;
+      }
+      .truth {
+        padding-top: 72px;
+        padding-bottom: 64px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 28px;
+        border-bottom: 1px solid var(--line);
+      }
       .sizes {
         display: flex;
         align-items: flex-end;
-        gap: 24px;
+        gap: 32px;
       }
       .size {
         display: flex;
         flex-direction: column;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
       }
       .size span {
         color: var(--faint);
@@ -189,60 +229,38 @@
         width: 18px;
         height: 18px;
       }
-      /* DialKit, inline. It fills its container and scrolls internally, so the
-         container is the one that gets a size. */
-      #panel {
-        flex: 1;
-        min-width: 300px;
-        max-width: 380px;
-        height: 604px;
-        overflow: hidden;
-      }
-      .hint {
-        color: var(--faint);
-        max-width: 62ch;
-        padding: 8px 0 0;
+      .truth p {
+        color: var(--dim);
+        max-width: 58ch;
+        text-align: center;
         margin: 0;
-        flex-basis: 100%;
       }
 
-      /* The roster */
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-        gap: 32px 16px;
-        padding: 56px 0 64px;
-        border-bottom: 1px solid var(--line);
-      }
-      .cell {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 10px;
-        cursor: pointer;
-      }
-      .cell canvas {
-        width: 120px;
-        height: 120px;
-      }
-      .cell span {
-        color: var(--faint);
-        transition: color 120ms ease;
-      }
-      .cell:hover span {
-        color: var(--text);
-      }
-      .cell.on span {
-        color: var(--bright);
-      }
-
-      /* Use */
       .use {
-        padding: 64px 0;
+        padding-top: 72px;
+        padding-bottom: 72px;
         border-bottom: 1px solid var(--line);
         display: flex;
         flex-direction: column;
         gap: 20px;
+      }
+      h1 {
+        font-family: var(--sans);
+        font-size: 32px;
+        line-height: 1.18;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        color: var(--bright);
+        margin: 0;
+      }
+      h1 span {
+        color: var(--dim);
+      }
+      .use > p {
+        color: var(--dim);
+        font-size: 13px;
+        margin: 0 0 8px;
+        max-width: 60ch;
       }
       .use pre {
         margin: 0;
@@ -263,26 +281,27 @@
       .use .s {
         color: #a29af0;
       }
-      .use p {
+      .use .mit {
         color: var(--dim);
-        margin: 0;
+        margin: 8px 0 0;
         max-width: 62ch;
       }
-      .use p a {
+      .use .mit a {
         color: var(--text);
         padding: 14px 2px;
         margin: -14px -2px;
       }
-      .use p a:hover {
+      .use .mit a:hover {
         color: var(--bright);
       }
 
-      /* Footer */
       footer {
+        max-width: 1120px;
+        margin: 0 auto;
         display: flex;
         flex-wrap: wrap;
         gap: 4px 20px;
-        padding: 40px 0 56px;
+        padding: 40px 32px 56px;
         color: var(--faint);
       }
       footer a {
@@ -295,69 +314,68 @@
       }
 
       @media (max-width: 720px) {
-        body {
-          padding: 28px 20px 0;
+        .stage {
+          padding: 20px 20px 16px;
         }
-        .lede {
-          padding: 64px 0 44px;
+        section {
+          padding-left: 20px;
+          padding-right: 20px;
+        }
+        footer {
+          padding-left: 20px;
+          padding-right: 20px;
+        }
+        .hero {
+          gap: 18px;
         }
         h1 {
-          font-size: 28px;
+          font-size: 26px;
         }
-        .stage {
-          gap: 40px;
-        }
-        #panel {
-          max-width: none;
-        }
-        #featured {
-          width: min(320px, calc(100vw - 40px));
+        .rail {
+          justify-content: flex-start;
         }
       }
     </style>
   </head>
   <body>
-    <header>
-      <div class="mark">MURMUR<span>WEB</span></div>
-      <nav>
-        <a href="https://github.com/krispuckett/murmur-web">github</a>
-        <a href="https://github.com/krispuckett/murmur">swift original</a>
-      </nav>
-    </header>
+    <div class="stage">
+      <header>
+        <div class="mark">MURMUR<span>WEB</span></div>
+        <nav>
+          <a href="https://github.com/krispuckett/murmur-web">github</a>
+          <a href="https://github.com/krispuckett/murmur">swift original</a>
+        </nav>
+      </header>
 
-    <section class="lede">
+      <div class="hero">
+        <canvas id="featured"></canvas>
+        <div class="caption" id="caption"></div>
+        <div class="states" id="states"></div>
+      </div>
+
+      <div class="rail" id="rail"></div>
+    </div>
+
+    <section class="truth">
+      <div class="sizes">
+        <div class="size"><canvas id="size120"></canvas><span>120</span></div>
+        <div class="size"><canvas id="size46"></canvas><span>46</span></div>
+        <div class="size"><canvas id="size18"></canvas><span>18</span></div>
+      </div>
+      <p>
+        The three mounts every species answers to: an 18 pt inline field, a
+        46 pt chip, a 120 pt voice stage. Drag the big orb and the interior
+        leans while the body holds; the dials float top right.
+      </p>
+    </section>
+
+    <section class="use">
       <h1>Glass presences <span>for the web.</span></h1>
       <p>
         The Murmur orbs, ported from Metal to WebGPU with the arithmetic copied
         straight across. Eighteen species of volumetric glass, six designed
         states, and live signals that move the material.
       </p>
-    </section>
-
-    <div class="stage">
-      <div class="featured">
-        <canvas id="featured"></canvas>
-        <div class="states" id="states"></div>
-        <div class="caption" id="caption"></div>
-        <div class="sizes">
-          <div class="size"><canvas id="size120"></canvas><span>120</span></div>
-          <div class="size"><canvas id="size46"></canvas><span>46</span></div>
-          <div class="size"><canvas id="size18"></canvas><span>18</span></div>
-        </div>
-      </div>
-
-      <div id="panel"></div>
-
-      <p class="hint">
-        Drag the orb and the interior leans while the body holds. The small row
-        is the same species at the three mounts every design answers to. Click
-        a tile below to bring it on stage.
-      </p>
-    </div>
-
-    <div class="grid" id="grid"></div>
-
-    <section class="use">
       <pre><code><span class="c">// npm install vgpu, copy src/ in, and point a canvas at it.</span>
 <span class="s">import</span> { Murmur } <span class="s">from</span> <span class="s">'murmur-web'</span>;
 
@@ -365,7 +383,7 @@
 
 orb.signals(micLevel, tokenRate);  <span class="c">// voice lifts the light, activity quickens it</span>
 orb.state = <span class="s">'success'</span>;             <span class="c">// a designed transition, not a swap</span></code></pre>
-      <p>
+      <p class="mit">
         MIT, on <a href="https://github.com/krispuckett/murmur-web">GitHub</a>.
         One dependency, <a href="https://vgpu.sh">vgpu</a>, with a WebGL2
         renderer as an automatic fallback. The
@@ -379,6 +397,8 @@ orb.state = <span class="s">'success'</span>;             <span class="c">// a d
       <a href="https://github.com/krispuckett/murmur-web">github.com/krispuckett/murmur-web</a>
       <span>renderer: <span id="backend">starting</span></span>
     </footer>
+
+    <div id="panel"></div>
 
     <script type="module" src="./demo.js"></script>
   </body>
