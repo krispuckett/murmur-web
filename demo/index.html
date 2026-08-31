@@ -17,10 +17,12 @@
         --surface: #100e17;
         --line: #1c1a24;
         --ring: #2e2a3d;
-        --text: #e6e3ef;
-        --bright: #f4f2fa;
-        --dim: #7d7890;
-        --faint: #55506a;
+        /* Reading colors stay neutral; the violet belongs to the orbs. */
+        --text: #eae9ef;
+        --bright: #f5f4f8;
+        --body: #c9c7d1;
+        --dim: #a4a2ac;
+        --faint: #807d88;
         --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
         --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
       }
@@ -195,7 +197,7 @@
         height: var(--cell);
       }
       .dot span {
-        color: var(--faint);
+        color: var(--dim);
         transition: color 140ms ease;
       }
       .dot:hover span {
@@ -262,7 +264,7 @@
         color: var(--dim);
       }
       .use > p {
-        color: var(--dim);
+        color: var(--body);
         font-size: 13px;
         margin: 0 0 8px;
         max-width: 60ch;
@@ -282,10 +284,10 @@
         color: var(--text);
       }
       .use .c {
-        color: var(--faint);
+        color: var(--dim);
       }
       .use .s {
-        color: #a29af0;
+        color: #b7b1e2;
       }
       .use .mit {
         color: var(--dim);
