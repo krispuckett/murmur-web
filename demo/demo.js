@@ -22,16 +22,17 @@ const sizeOrbs = ['size120', 'size46', 'size18'].map(
   (id) => new Murmur(document.getElementById(id), { style: styles[0], state: 'thinking' }),
 );
 
-// The rail: every species live at its 46 pt chip mount, all on the shared
-// 30 fps clock. Picker and roster in one line under the stage.
+// The rail: every species live at its 120 pt voice-stage mount with its name,
+// all on the shared 30 fps clock. Roster and picker in one shelf.
 const rail = document.getElementById('rail');
 const cells = new Map();
 for (const style of styles) {
   const dot = document.createElement('div');
   dot.className = 'dot';
-  dot.title = style;
   const canvas = document.createElement('canvas');
-  dot.append(canvas);
+  const name = document.createElement('span');
+  name.textContent = style;
+  dot.append(canvas, name);
   rail.append(dot);
   const orb = new Murmur(canvas, { style, state: 'thinking' });
   cells.set(style, { cell: dot, orb });

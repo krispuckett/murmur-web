@@ -99,7 +99,7 @@
         padding: 16px 0 8px;
       }
       #featured {
-        width: min(clamp(250px, 42vh, 400px), calc(100vw - 56px));
+        width: min(clamp(240px, 38vh, 400px), calc(100vw - 56px));
         aspect-ratio: 1 / 1;
         height: auto;
         cursor: grab;
@@ -152,27 +152,35 @@
         border-color: var(--line);
       }
 
-      /* The rail: every species live at its 46 pt chip mount, the picker and
-         the roster in one line. */
+      /* The rail: every species live at its 120 pt voice-stage mount with its
+         name, the roster and the picker in one shelf. 46 was too small to
+         read a species by; identity needs the mount it was designed at. */
+      :root {
+        --cell: clamp(88px, 12vh, 120px);
+      }
       .rail {
         display: flex;
-        gap: 10px;
+        gap: 6px;
         justify-content: safe center;
         overflow-x: auto;
-        padding: 10px 24px 14px;
-        margin: 0 -8px;
+        padding: 8px 28px 10px;
+        margin: 0 -12px;
         scrollbar-width: none;
-        -webkit-mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
-        mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
+        -webkit-mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
+        mask-image: linear-gradient(to right, transparent, black 28px, black calc(100% - 28px), transparent);
       }
       .rail::-webkit-scrollbar {
         display: none;
       }
       .dot {
         flex: 0 0 auto;
-        padding: 4px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 14px 12px;
         border: 1px solid transparent;
-        border-radius: 50%;
+        border-radius: 18px;
         cursor: pointer;
         transition: border-color 140ms ease;
       }
@@ -183,8 +191,18 @@
         border-color: var(--ring);
       }
       .dot canvas {
-        width: 46px;
-        height: 46px;
+        width: var(--cell);
+        height: var(--cell);
+      }
+      .dot span {
+        color: var(--faint);
+        transition: color 140ms ease;
+      }
+      .dot:hover span {
+        color: var(--text);
+      }
+      .dot.on span {
+        color: var(--bright);
       }
 
       /* Below the fold */
