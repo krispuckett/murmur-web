@@ -37,8 +37,8 @@
 
 <!--
   productionEnabled, because DialKit hides itself in production builds and this
-  demo IS the build: the panel is one of the points of the page, not a dev
-  affordance. Popover is DialKit's own idiom: it owns the top-right corner as
+  demo IS the build: the panel belongs on the shipped page. Popover is
+  DialKit's own idiom: it owns the top-right corner as
   a floating instrument over the full-bleed stage, open on a desktop, folded
   to its pill on a phone where it would cover the orb.
 -->

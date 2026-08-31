@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Murmur for the web</title>
-    <meta name="description" content="Volumetric glass AI presences, ported from Metal to WebGPU. Eighteen species, six designed states, live voice and activity signals." />
+    <meta name="description" content="The Murmur glass orbs on the web: the same Metal arithmetic, running on WebGPU with WebGL2 underneath. Eighteen species, six states, live signals. MIT." />
     <meta property="og:title" content="Murmur for the web" />
-    <meta property="og:description" content="Volumetric glass AI presences, ported from Metal to WebGPU." />
+    <meta property="og:description" content="The Murmur glass orbs on the web: the same Metal arithmetic, running on WebGPU. MIT." />
     <meta property="og:image" content="https://murmur.krispuckett.com/og.png" />
     <meta property="og:url" content="https://murmur.krispuckett.com" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -212,7 +212,7 @@
         padding-left: 32px;
         padding-right: 32px;
       }
-      /* The mounts, inside the story: evidence, not a section. */
+      /* The mounts live inside the story as evidence. */
       .mounts {
         display: flex;
         align-items: flex-end;
@@ -365,10 +365,12 @@
     <section class="use">
       <h1>Glass presences <span>for the web.</span></h1>
       <p>
-        The Murmur orbs, ported from Metal to WebGPU with the arithmetic copied
-        straight across. Eighteen species of volumetric glass, six designed
-        states, and live signals that move the material. Drag the big orb and
-        the interior leans while the body holds.
+        These started as thinking indicators for my own iOS apps. Each species
+        is one Metal fragment shader, tuned by eye in a lab app until it read
+        as alive. The web port is the same arithmetic on WebGPU, translated so
+        the constants never passed through a person, with WebGL2 underneath
+        for the browsers that need it. Drag the big orb and the interior leans
+        while the body holds.
       </p>
       <div class="mounts">
         <div class="size"><canvas id="size120"></canvas><span>120</span></div>
@@ -376,8 +378,9 @@
         <div class="size"><canvas id="size18"></canvas><span>18</span></div>
       </div>
       <p>
-        The three mounts every species answers to: an 18 pt inline field, a
-        46 pt chip, a 120 pt voice stage.
+        Every species answers to the same mounts: an 18 pt inline field, a
+        46 pt chip, a 120 pt voice stage. At the small end each one keeps only
+        what still reads.
       </p>
       <pre><code><span class="c">// npm install vgpu, copy src/ in, and point a canvas at it.</span>
 <span class="s">import</span> { Murmur } <span class="s">from</span> <span class="s">'murmur-web'</span>;
@@ -385,11 +388,10 @@
 <span class="s">const</span> orb = <span class="s">new</span> Murmur(canvas, { style: <span class="s">'aura'</span>, state: <span class="s">'listening'</span> });
 
 orb.signals(micLevel, tokenRate);  <span class="c">// voice lifts the light, activity quickens it</span>
-orb.state = <span class="s">'success'</span>;             <span class="c">// a designed transition, not a swap</span></code></pre>
+orb.state = <span class="s">'success'</span>;             <span class="c">// crosses the whole design in 0.6 s, eased</span></code></pre>
       <p class="mit">
-        MIT, on <a href="https://github.com/krispuckett/murmur-web">GitHub</a>.
-        One dependency, <a href="https://vgpu.sh">vgpu</a>, with a WebGL2
-        renderer as an automatic fallback. The
+        MIT, on <a href="https://github.com/krispuckett/murmur-web">GitHub</a>,
+        with one dependency: <a href="https://vgpu.sh">vgpu</a>. The
         <a href="https://github.com/krispuckett/murmur">Swift package</a> ships
         the same species for SwiftUI.
       </p>
