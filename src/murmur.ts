@@ -45,7 +45,7 @@ import {
   SignalEnvelope,
 } from './signals.ts';
 import { Frame, sharedRenderer } from './renderer.ts';
-import { gpuBackend, gpuPossible, initGpu } from './gpu/renderer.ts';
+import { gpuPossible, initGpu } from './gpu/renderer.ts';
 import type { GpuHandle } from './gpu/renderer.ts';
 import { hasShader } from './shaders/index.ts';
 import type { Ticker } from './clock.ts';
@@ -202,16 +202,11 @@ export class Murmur implements Ticker {
     for (const state of STATES) {
       this._states[state].character = resolveCharacter(undefined, next);
     }
-    // On WebGPU a species IS a pipeline, so switching style rebuilds this
-    // presence's chain. The WebGL2 path only swaps which cached program the
-    // shared context draws with.
-    const backend = gpuBackend();
-    if (this.gpu && backend) {
-      this.gpu.destroy();
-      this.gpu = backend.attach(this.canvas, next, undefined);
-      this.dirtySize = true;
-      this.measure();
-    }
+    // On WebGPU a species IS a pipeline, so switching style swaps the species
+    // pass inside this presence's chain; the surface and the rest of the chain
+    // hold still. The WebGL2 path only swaps which cached program the shared
+    // context draws with.
+    this.gpu?.orb.setStyle(next);
     this.renderIfStill();
   }
 
@@ -508,6 +503,13 @@ export class Murmur implements Ticker {
     // backend records every orb on the page into one command buffer at the end
     // of the tick. Nothing is drawn here.
     if (this.gpu) {
+      // The adaptive controller resizes the surface behind this runtime's
+      // back, so the scale the shader is told is derived from the target it
+      // will actually land on rather than from devicePixelRatio. When the two
+      // disagree the body's whole coordinate frame slides: resolution divided
+      // by this value must equal the size in points, always.
+      const rendered = this.gpu.orb.renderSize[0];
+      const scale = rendered > 0 && f.sizeW > 0 ? rendered / f.sizeW : f.pixelScale;
       this.gpu.orb.globals.set({
         ink: [f.ink.r, f.ink.g, f.ink.b, f.ink.a],
         tone: [f.tone.r, f.tone.g, f.tone.b, f.tone.a],
@@ -515,7 +517,7 @@ export class Murmur implements Ticker {
         size: [f.sizeW, f.sizeH],
         tilt: [f.tiltX, f.tiltY],
         time: f.time,
-        pixelScale: f.pixelScale,
+        pixelScale: scale,
         hueShift: f.hueShift,
         formScale: f.formScale,
         speed: f.speed,

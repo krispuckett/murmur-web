@@ -177,12 +177,19 @@ class Backend {
     // the page -- so it is given a wider band before it acts.
     const measured = this.timer && this.gpuMs > 0 ? this.gpuMs : this.frameMs;
     if (measured <= 0) return;
-    // The probe measures ONE presence, so its budget is the page's divided by
-    // how many are on it. A rough proxy -- orbs differ in size -- but the
-    // controller only needs to know which side of the line the page is on.
-    const budget = this.timer && this.gpuMs > 0
-      ? BUDGET_MS / Math.max(this.handles.size, 1)
-      : 1000 / 30;
+    // The probe measures ONE presence, so its budget is the page's cut by the
+    // share of rendered pixels that presence owns. Dividing by headcount was
+    // wrong in a way that punished everybody: the probe is the featured orb,
+    // the largest body on the page, and holding it to an average-sized budget
+    // drove the scale to the floor on machines with room to spare.
+    let probePx = 0;
+    let totalPx = 0;
+    for (const handle of this.handles) {
+      totalPx += handle.pixels;
+      if (handle === this.probe) probePx = handle.pixels;
+    }
+    const share = totalPx > 0 && probePx > 0 ? probePx / totalPx : 1 / Math.max(this.handles.size, 1);
+    const budget = this.timer && this.gpuMs > 0 ? BUDGET_MS * share : 1000 / 30;
     let next = this.scale;
     if (measured > budget * 1.15) next = this.scale - STEP;
     else if (measured < budget * 0.6) next = this.scale + STEP;
@@ -201,6 +208,12 @@ class Handle implements GpuHandle {
     private readonly view: Surface,
     readonly orb: GpuOrb,
   ) {}
+
+  /// Unscaled device pixels: the budget share must not shrink with the scale,
+  /// or downscaling would loosen the very budget that caused it.
+  get pixels(): number {
+    return this.width * this.height;
+  }
 
   resize(width: number, height: number): void {
     this.width = width;

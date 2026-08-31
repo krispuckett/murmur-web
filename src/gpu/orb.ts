@@ -66,11 +66,14 @@ export interface GpuOrbOptions {
 
 export class GpuOrb {
   readonly globals: SharedUniforms<OrbGlobals>;
+  private readonly gpu: Gpu;
+  private readonly wgsl: (name: string) => ShaderInput;
+  private readonly id: number;
   private readonly output: Target;
   private readonly hdr: Target;
   private readonly noBloom: Target;
   private readonly mips: Target[] = [];
-  private readonly species: Effect;
+  private species: Effect;
   private readonly bright: Effect;
   private readonly downs: Effect[] = [];
   private readonly ups: Effect[] = [];
@@ -87,6 +90,9 @@ export class GpuOrb {
     const { gpu, wgsl, linear, output, style } = options;
     const id = ++instances;
     const tag = `${style}#${id}`;
+    this.gpu = gpu;
+    this.wgsl = wgsl;
+    this.id = id;
     this.output = output;
     this.span = options.span ?? (() => undefined);
     this.look = { ...DEFAULT_LOOK, ...options.look };
@@ -171,6 +177,21 @@ export class GpuOrb {
         samp: linear,
       },
     });
+  }
+
+  /// Swap which species draws into the chain. Everything downstream of the
+  /// species pass is style-blind, so the HDR target, the bloom pyramid, the
+  /// present pass and the canvas surface all stay exactly where they are.
+  /// Rebuilding the whole chain for a style change meant disposing and
+  /// reconfiguring a live canvas surface, and that is the path that went
+  /// black; this one touches nothing the canvas can see.
+  setStyle(style: string): void {
+    if (this.disposed) return;
+    this.species = effect(this.gpu, this.wgsl(`species/${style}`), {
+      label: `murmur-species-${style}#${this.id}`,
+      set: { orb: this.globals },
+    });
+    void this.species.compile({ colors: ['rgba16float'], sampleCount: 1 });
   }
 
   setLook(look: Partial<Look>): void {
