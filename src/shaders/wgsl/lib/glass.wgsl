@@ -892,3 +892,36 @@ export fn mh_present(body: f32, spec: f32, contact: f32, hue: f32,
 
   return vec4f(rgb, 1.0);
 }
+
+// MARK: - The metaball (lava's)
+
+/// ONE BLOB OF A FIELD. Wyvill's bounded kernel, (1 - q^2 / 4R^2)^3: finite
+/// support, so two blobs only feel each other when they are close, and the iso
+/// level below puts a lone blob's surface exactly at R. The distance is measured
+/// with the component along the blob's heading shrunk by 1 / (1 + e), which
+/// stretches it along its own motion: that is what turns a rising sphere into a
+/// teardrop. The gradient comes back through g, exact and nearly free.
+///
+/// PORT: Metal's thread reference is a function-space pointer here.
+export struct MHBlob {
+  c: vec3f,
+  R: f32,
+  v: vec3f,
+  e: f32,
+}
+
+export fn mh_ball(p: vec3f, bl: MHBlob, g: ptr<function, vec3f>) -> f32 {
+  let d = p - bl.c;
+  let k = 1.0 - 1.0 / ((1.0 + bl.e) * (1.0 + bl.e));
+  let dv = dot(d, bl.v);
+  let q2 = dot(d, d) - k * dv * dv;
+  let R4 = 4.0 * bl.R * bl.R;
+  let x = 1.0 - q2 / R4;
+  if (x <= 0.0) { return 0.0; }
+  let dfdq = -3.0 * x * x / R4;
+  *g += dfdq * (2.0 * d - 2.0 * k * dv * bl.v);
+  return x * x * x;
+}
+
+/// (1 - 1/4)^3: the kernel's value at q = R.
+export const MH_ISO: f32 = 0.42;

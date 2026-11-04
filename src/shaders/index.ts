@@ -21,10 +21,15 @@ import { GEODE } from './geode.ts';
 import { SOL } from './sol.ts';
 import { ABYSS } from './abyss.ts';
 import { CHORUS } from './chorus.ts';
+import { GALAXY } from './galaxy.ts';
+import { LAVA } from './lava.ts';
+import { HORIZON } from './horizon.ts';
+import { FLAME } from './flame.ts';
+import { PLUME } from './plume.ts';
 
 export { VERTEX };
 
-/// All eighteen heroes, in roster order.
+/// Every hero, in roster order.
 const BODIES: Record<Style, string> = {
   aura: AURA,
   droplet: DROPLET,
@@ -44,6 +49,11 @@ const BODIES: Record<Style, string> = {
   sol: SOL,
   abyss: ABYSS,
   chorus: CHORUS,
+  galaxy: GALAXY,
+  lava: LAVA,
+  horizon: HORIZON,
+  flame: FLAME,
+  plume: PLUME,
 };
 
 export function hasShader(style: Style): boolean {

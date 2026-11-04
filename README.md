@@ -4,7 +4,7 @@ Responsive AI presences for the web. The same volumetric glass orbs as [Murmur](
 
 ![The collection](assets/collection.png)
 
-- **18 glass species** (aura, droplet, nebula, prism, limn, duet, fathom, arc, opal, comet, still, flux, tempest, helix, geode, sol, abyss, chorus)
+- **23 glass species** (aura, droplet, nebula, prism, limn, duet, fathom, arc, opal, comet, still, flux, tempest, helix, geode, sol, abyss, chorus, galaxy, lava, horizon, flame, plume)
 - **6 states**: idle, listening, thinking, responding, success, error, with the same eased transitions and entry envelopes as the Swift package
 - **Live signals**: `level` (voice) and `activity` (typing / token stream) move the material, smoothed with a fast attack and a slow release
 - **Duotone, light mode, pointer or gyro parallax** built in
@@ -35,7 +35,7 @@ The WGSL is resolved at build time by `@vgpu/wgsl`'s Vite loader, so there are s
 import { Murmur } from './murmur';
 
 const orb = new Murmur(document.querySelector('canvas'), {
-  style: 'aura',            // one of the 18 species
+  style: 'aura',            // one of the 23 species
   state: 'thinking',        // idle | listening | thinking | responding | success | error
   ink: '#0A0A0B',           // the ground the field dissolves into
   tone: '#6C63E8',          // the hue family anchor
@@ -70,7 +70,7 @@ const orb = new Murmur(canvas, await fetch('/aura.json').then((r) => r.json()));
 The port is checked headless, from the same WGSL the browser runs:
 
 ```bash
-npm run contact                        # out/contact-sheet.png, all eighteen
+npm run contact                        # out/contact-sheet.png, every species
 npm run shot -- aura --size 512        # out/aura.png
 npm run shot -- --state success --time 0.5
 ```
@@ -96,7 +96,7 @@ the arithmetic gets copied rather than retyped.
 npm install && npm run dev     # then open /demo/
 ```
 
-All 18 species at 120 px on one page, plus a 320 px featured orb, the same species at 120, 46 and 18 px for scale truth, and a [DialKit](https://github.com/joshpuckett/dialkit) panel for style, state, signals, tilt, the per-state design, the character knobs, the palette and the render dials. Drag the large orb to tilt it.
+All 23 species at 120 px on one page, plus a 320 px featured orb, the same species at 120, 46 and 18 px for scale truth, and a [DialKit](https://github.com/joshpuckett/dialkit) panel for style, state, signals, tilt, the per-state design, the character knobs, the palette and the render dials. Drag the large orb to tilt it.
 
 DialKit needs a framework host, so the demo mounts one small Svelte island for the panel. That island, Svelte and DialKit are **dev dependencies of the demo only**: the library has no runtime dependencies and nothing about them reaches `dist/`.
 

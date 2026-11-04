@@ -1,4 +1,4 @@
-// GLSL ES 3.0 -> WGSL, for the eighteen species bodies.
+// GLSL ES 3.0 -> WGSL, for the species bodies.
 //
 // The point of a script rather than eighteen hand ports: the arithmetic is
 // COPIED. Every constant, every coefficient and every fitted exponent moves
@@ -25,6 +25,7 @@ const SPECIES = [
   "aura", "droplet", "nebula", "prism", "limn", "duet",
   "fathom", "arc", "opal", "comet", "still", "flux",
   "tempest", "helix", "geode", "sol", "abyss", "chorus",
+  "galaxy", "lava", "horizon", "flame", "plume",
 ];
 
 /** The Metal argument list, as uniform reads. */
@@ -51,9 +52,9 @@ const UNIFORMS: Record<string, string> = {
   tilt: "orb.tilt",
 };
 
-const TYPE = "(?:float|int|bool|vec2|vec3|vec4|MHState|MHLive|MHShape|MHBody|MHSurface|MHPalette|MHDeform)";
+const TYPE = "(?:float|int|bool|vec2|vec3|vec4|MHState|MHLive|MHShape|MHBody|MHSurface|MHPalette|MHDeform|MHBlob)";
 const TYPES = new Set(["float", "int", "bool", "vec2", "vec3", "vec4",
-  "MHState", "MHLive", "MHShape", "MHBody", "MHSurface", "MHPalette", "MHDeform"]);
+  "MHState", "MHLive", "MHShape", "MHBody", "MHSurface", "MHPalette", "MHDeform", "MHBlob"]);
 const WGSL_TYPE: Record<string, string> = {
   float: "f32", int: "i32", bool: "bool", vec2: "vec2f", vec3: "vec3f", vec4: "vec4f",
 };
@@ -219,6 +220,10 @@ function convert(glsl: string): string {
   // const first, then arrays, then uninitialised, then the general form.
   src = src.replace(new RegExp(`(^|\\n)(\\s*)const\\s+(${TYPE})\\s+(\\w+)\\s*=\\s*([^;]*);`, "g"),
     (_m, nl, ind, type, name, expr) => `${nl}${ind}const ${name}: ${wgslType(type)} = ${expr};`);
+  // An array with a constructor -- lava's per-blob hues -- is a var, so a
+  // runtime index can read it.
+  src = src.replace(new RegExp(`(^|\\n)(\\s*)(${TYPE})\\s+(\\w+)\\[(\\w+)\\]\\s*=\\s*\\w+\\[\\w+\\]\\(([^;]*)\\);`, "g"),
+    (_m, nl, ind, type, name, size, list) => `${nl}${ind}var ${name} = array<${wgslType(type)}, ${size}>(${list});`);
   src = src.replace(new RegExp(`(^|\\n)(\\s*)(${TYPE})\\s+(\\w+)\\[(\\w+)\\]\\s*;`, "g"),
     (_m, nl, ind, type, name, size) => `${nl}${ind}var ${name}: array<${wgslType(type)}, ${size}>;`);
   src = src.replace(new RegExp(`(^|\\n)(\\s*)(${TYPE})\\s+(\\w+)\\s*;`, "g"),
@@ -230,6 +235,14 @@ function convert(glsl: string): string {
   //    keeps `sf.glow` and `orb.size` from being rewritten a second time.
   for (const [from, to] of Object.entries(UNIFORMS)) {
     src = src.replace(new RegExp(`(?<!\\.)\\b${from}\\b`, "g"), to);
+  }
+
+  // 9b. mh_ball hands its gradient back through an inout parameter in GLSL,
+  //     which is a function-space pointer in WGSL: take the local's address,
+  //     and make sure that local was declared var.
+  src = src.replace(/mh_ball\(([^;]*?),\s*(\w+)\)/g, (_m, head, g) => `mh_ball(${head}, &${g})`);
+  for (const m of [...src.matchAll(/&(\w+)\)/g)]) {
+    src = src.replace(new RegExp(`\\blet ${m[1]} = `, "g"), `var ${m[1]} = `);
   }
 
   // 10. The finish. mh_present lost its last two arguments in WGSL: the dither
@@ -252,6 +265,7 @@ const KIT = [
   "mh_drift", "mh_hash1", "mh_flourish", "mh_breath", "mh_shape", "mh_deform",
   "mh_body", "mh_refract", "mh_look", "mh_exit", "mh_haze", "mh_transmit",
   "mh_scatter", "mh_medium", "mh_inside", "mh_key", "mh_surface", "mh_present",
+  "mh_paper", "MHBlob", "MH_ISO", "mh_ball",
 ].join(", ");
 
 await mkdir(OUT, { recursive: true });

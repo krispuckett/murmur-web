@@ -24,6 +24,11 @@ export const STYLES: readonly Style[] = [
   'sol',
   'abyss',
   'chorus',
+  'galaxy',
+  'lava',
+  'horizon',
+  'flame',
+  'plume',
 ];
 
 /// One shared body, so the species are all interior: what lives inside the
@@ -50,6 +55,11 @@ export const KNOBS: Record<Style, [Knob, Knob, Knob, Knob]> = {
   sol: k('coronaSize', 0.5, 'prominence', 0.5, 'simmer', 0.4, 'spread', 0.4),
   abyss: k('creatures', 0.4, 'rarity', 0.6, 'drift', 0.5, 'spread', 0.4),
   chorus: k('voices', 0.5, 'sync', 0.5, 'breatheDepth', 0.4, 'spread', 0.5),
+  galaxy: k('arms', 0.5, 'wind', 0.5, 'dust', 0.4, 'spread', 0.5),
+  lava: k('mass', 0.5, 'rise', 0.4, 'wax', 0.5, 'spread', 0.6),
+  horizon: k('disk', 0.5, 'bend', 0.5, 'swirl', 0.5, 'spread', 0.5),
+  flame: k('height', 0.5, 'sway', 0.5, 'halo', 0.5, 'spread', 0.5),
+  plume: k('rise', 0.5, 'curl', 0.5, 'thread', 0.5, 'spread', 0.5),
 };
 
 /// The species intent, one line, as written in the roster. It says what the
@@ -75,9 +85,16 @@ export const SPECIES: Record<Style, string> = {
   sol: 'a miniature sun: soft prominences lifting and falling inside',
   abyss: 'deep-sea dark glass: rare bioluminescent glows passing through, mostly night',
   chorus: 'many faint lights breathing loosely, falling into alignment while responding',
+  galaxy:
+    'a tilted spiral of light turning around a bright core; the arms hold their shape while the light inside them streams',
+  lava: 'soft bodies of light rising and sinking through the glass, pinching apart and merging as they pass',
+  horizon:
+    'a small dark well with a thin disk of light circling it; its pull bends the far side of the disk up over the top',
+  flame: 'one soft flame floating in the glass; voice is breath on it, and it leans and flutters',
+  plume: 'a thread of light rising from a glowing point and unravelling into slow curls, like incense in still air',
 };
 
-/// None of the eighteen is an arc species: a glass presence is always on, it
+/// None of the heroes is an arc species: a glass presence is always on, it
 /// does not arrive and settle. The flag stays because the state machine reads
 /// it, and because the archive families would set it.
 export function hasArc(_style: Style): boolean {

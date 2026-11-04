@@ -41,7 +41,12 @@ export type Style =
   | 'geode'
   | 'sol'
   | 'abyss'
-  | 'chorus';
+  | 'chorus'
+  | 'galaxy'
+  | 'lava'
+  | 'horizon'
+  | 'flame'
+  | 'plume';
 
 /// sRGB, 0...1. Deliberately small: the shader takes two colors and builds
 /// every other value on the rail.

@@ -957,6 +957,34 @@ vec4 mh_present(float body, float spec, float contact, float hue,
     return mh_out(rgb, position * pixelScale);
 }
 
+// MARK: - The metaball (lava's)
+
+/// ONE BLOB OF A FIELD. Wyvill's bounded kernel, (1 - q^2 / 4R^2)^3: finite
+/// support, so two blobs only feel each other when they are close, and the iso
+/// level below puts a lone blob's surface exactly at R. The distance is measured
+/// with the component along the blob's heading shrunk by 1 / (1 + e), which
+/// stretches it along its own motion: that is what turns a rising sphere into a
+/// teardrop. The gradient comes back through g, exact and nearly free.
+///
+/// PORT: Metal's thread reference is GLSL's inout.
+struct MHBlob { vec3 c; float R; vec3 v; float e; };
+
+float mh_ball(vec3 p, MHBlob bl, inout vec3 g) {
+    vec3 d = p - bl.c;
+    float k = 1.0 - 1.0 / ((1.0 + bl.e) * (1.0 + bl.e));
+    float dv = dot(d, bl.v);
+    float q2 = dot(d, d) - k * dv * dv;
+    float R4 = 4.0 * bl.R * bl.R;
+    float x = 1.0 - q2 / R4;
+    if (x <= 0.0) return 0.0;
+    float dfdq = -3.0 * x * x / R4;
+    g += dfdq * (2.0 * d - 2.0 * k * dv * bl.v);
+    return x * x * x;
+}
+
+/// (1 - 1/4)^3: the kernel's value at q = R.
+const float MH_ISO = 0.42;
+
 /// The number of taps down the interior ray. Five: four leaves a visible
 /// banding when a bright core passes between two sample planes, and six costs
 /// twenty per cent more for a difference nobody found in a side-by-side. The
